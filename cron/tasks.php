@@ -236,6 +236,17 @@ return [
                     . 'update.php rather than in its own file; see cron/tasks/photosynthesis.php.',
     ],
 
+    'portfolio_email' => [
+        'schedule' => '27 7 * * *',
+        'in_all'   => false,
+        'timeout'  => 900,
+        'comment'  => 'Emails Photosynthesis users what happened to their bills since their last '
+                    . 'message (see cron/tasks/portfolio_email.php). Each morning, after the night\'s '
+                    . 'and the first morning runs of history have recorded the previous day\'s actions; '
+                    . 'it skips itself outside the legislative season. PORTFOLIO_EMAIL decides whether '
+                    . 'it sends, or only logs what it would send.',
+    ],
+
     /*
      * ---- Maintenance -----------------------------------------------------------------------
      */

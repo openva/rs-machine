@@ -38,9 +38,31 @@ do
 	fi
 done
 
+# Variables that are filled in if they're set, and otherwise left empty, rather than aborting: the
+# SES SMTP credentials, which only the portfolio_email task uses, and only once PORTFOLIO_EMAIL
+# is allowlist or on (it's dry-run until then).
+optional_variables=(
+	AWS_SES_SMTP_USERNAME
+	AWS_SES_SMTP_PASSWORD
+)
+for i in "${optional_variables[@]}"
+do
+	if [ -z "${!i:-}" ]; then
+		echo "GitHub Actions has no value set for $i, so portfolio email can't be sent"
+	fi
+done
+
 # Now iterate over again and perform the replacement.
 cp includes/settings-default.inc.php includes/settings.inc.php
 for i in "${variables[@]}"
 do
 	sed -i -e "s|define('$i', '')|define('$i', '${!i}')|g" includes/settings.inc.php
+done
+
+# The optional ones, escaped for sed's replacement (an SES password can have characters that
+# sed would otherwise read as its own).
+for i in "${optional_variables[@]}"
+do
+	value="$(printf '%s' "${!i:-}" | sed -e 's/[\\|&]/\\&/g')"
+	sed -i -e "s|define('$i', '')|define('$i', '$value')|g" includes/settings.inc.php
 done

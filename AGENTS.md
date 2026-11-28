@@ -152,7 +152,8 @@ The 29 cron scripts are:
 - Analysis: [partisanship.php](cron/partisanship.php), [vote_partisanship.php](cron/vote_partisanship.php)
 - Data maintenance: [cleanup.php](cron/cleanup.php), [cache.php](cron/cache.php), [export.php](cron/export.php), [checks.php](cron/checks.php)
 - Media downloads: [download_pdfs.php](cron/download_pdfs.php), [poll_house_video.php](cron/poll_house_video.php), [poll_senate_video.php](cron/poll_senate_video.php)
-- Utilities: [update_places.php](cron/update_places.php), [update_contributions.php](cron/update_contributions.php), [search_index.php](cron/search_index.php), [ps_send_emails.php](cron/ps_send_emails.php)
+- Utilities: [update_places.php](cron/update_places.php), [update_contributions.php](cron/update_contributions.php), [search_index.php](cron/search_index.php)
+- Photosynthesis: [tasks/photosynthesis.php](cron/tasks/photosynthesis.php) (fills smart portfolios), [tasks/portfolio_email.php](cron/tasks/portfolio_email.php) (each morning's email to users about their portfolios' bills; `PORTFOLIO_EMAIL` decides whether it sends, or only logs what it would send)
 
 **2. Task Runner ([cron/run.php](cron/run.php) + [cron/tasks.php](cron/tasks.php))**
 
