@@ -224,17 +224,6 @@
      }
 
      echo '<p>Finished matching bill chyrons.</p>';
-
-     # Store the new bill number chyrons for this video.
-     if (isset($video['file_id'])) {
-         # Create a new instance of the Video class.
-         $vid = new Video();
-         $vid->id = $video['file_id'];
-         $vid->store_clips();
-
-         echo '<p>(Re)indexed ' . $vid->clip_count . ' clips, cued by updating bill number chyrons, and
-			stored those clips.</p>';
-     }
  }
 
 
@@ -457,24 +446,3 @@
  echo '<p>Finished matching legislator chyrons.</p>';
 
 
-# Create a new instance of the Video class.
- $video = new Video();
-
-# Get a list of every file that is not currently indexed in the video_clips table.
- $sql = 'SELECT DISTINCT video_index.file_id AS id
-		FROM video_index
-		LEFT JOIN video_clips
-			ON video_index.file_id = video_clips.file_id
-		WHERE video_clips.file_id IS NULL';
- $result = mysqli_query($GLOBALS['db'], $sql);
- while ($file = mysqli_fetch_array($result)) {
-     $video->id = $file['id'];
-     $video->store_clips();
-     echo '<p>Indexed video clips for file ' . $file['id'] . '.</p>';
- }
-
- if (isset($_GET['id'])) {
-     $video->id = $_GET['id'];
-     $video->store_clips();
-     echo '<p>Indexed video clips for file ' . $file['id'] . '.</p>';
- }
