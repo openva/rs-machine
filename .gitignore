@@ -24,3 +24,6 @@ cron/hashes/
 
 # Exports, generated on the server and copied to S3 (see deploy/crontab.txt)
 /downloads/
+
+# Claude Code instructions particular to the maintainer's machine
+/CLAUDE.local.md
