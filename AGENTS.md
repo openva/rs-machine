@@ -283,8 +283,8 @@ a CSV that a concurrent run was mid-parse on.
 This directory is **NOT part of this repository**. It's pulled from the `deploy` branch of the [richmondsunlight.com](https://github.com/openva/richmondsunlight.com/tree/deploy/htdocs/includes) repository during builds and setup. It contains:
 - `settings.inc.php` - Production configuration constants (API keys, database credentials)
 - `functions.inc.php` - Shared utility functions
-- `photosynthesis.inc.php` - Additional utilities for smart portfolios
-- Classes like `Log`, `Database`, `Import`, and more
+- Classes like `Log`, `Database`, `Import`, `Portfolio` (smart portfolios; the `photosynthesis`
+  task calls `Portfolio::populate()`), `PortfolioDigest` (portfolio email), and more
 - Composer autoloader from both repositories
 
 **Local Development Setup:**
