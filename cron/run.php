@@ -53,7 +53,6 @@ if (PHP_SAPI !== 'cli') {
 
 require_once __DIR__ . '/../includes/settings.inc.php';
 require_once __DIR__ . '/../includes/functions.inc.php';
-require_once __DIR__ . '/../includes/photosynthesis.inc.php';
 
 /*
  * TaskRunner, TaskContext and TaskResult live in src/ and are autoloaded via the RsMachine\
