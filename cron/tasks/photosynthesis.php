@@ -30,9 +30,9 @@ use RsMachine\TaskResult;
 
 return function (TaskContext $ctx): TaskResult {
 
-    if (!function_exists('populate_smart_portfolio')) {
-        return TaskResult::failed('populate_smart_portfolio() is unavailable; is '
-            . 'includes/photosynthesis.inc.php loaded?');
+    if (!class_exists('Portfolio')) {
+        return TaskResult::failed('the Portfolio class is unavailable; is includes/class.Portfolio.php '
+            . 'there?');
     }
 
     $sql = 'SELECT id
@@ -65,7 +65,9 @@ return function (TaskContext $ctx): TaskResult {
          * it in the "all" pass.
          */
         try {
-            populate_smart_portfolio($portfolio['id']);
+            if (Portfolio::populate((int) $portfolio['id']) === null) {
+                throw new RuntimeException('it is no longer a smart portfolio');
+            }
             $updated++;
         } catch (Throwable $e) {
             $failed++;

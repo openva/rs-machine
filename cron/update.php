@@ -221,7 +221,7 @@ if (($type == 'all') || ($type == 'photosynthesis')) {
 			WHERE watch_list_id IS NOT NULL';
     $result = mysqli_query($GLOBALS['db'], $sql);
     while ($portfolio = mysqli_fetch_array($result)) {
-        populate_smart_portfolio($portfolio['id']);
+        Portfolio::populate((int) $portfolio['id']);
     }
 }
 
