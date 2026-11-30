@@ -527,7 +527,7 @@ The code interacts with:
    - Clones `richmondsunlight.com` deploy branch to get shared `includes/` files
    - Installs Composer dependencies for both repositories (with caching)
    - Lints every PHP file the repo owns — `cron/`, `cron/tasks/`, `src/`, `deploy/`, `utilities/` — in parallel with `xargs -P8`, excluding `includes/` (owned by richmondsunlight.com)
-   - Runs subset of tests: `bills.php` and `committee_members.php`, against `settings-default.inc.php` placeholders (they parse CSV fixtures and need no real credentials)
+   - Runs one test, `PrepareBillTest`, against `settings-default.inc.php` placeholders (it parses rows of BILLS.CSV and needs no real credentials)
    - Uploads a **credential-free** artifact, retained 1 day
 2. **Deploy job (conditional on build success, and only from `main`):**
    - Downloads artifact from build job

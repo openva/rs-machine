@@ -69,13 +69,13 @@ jobs:
           find . -path ./includes -prune -o -path ./richmondsunlight.com -prune \
                -o -name '*.php' -type f -print0 \
             | xargs -0 -n1 -P8 php -l
-      # These tests run against settings-default.inc.php, which has empty placeholder values.
-      # They parse CSV fixtures and do not touch the network or the database, so they do not
+      # This test runs against settings-default.inc.php, which has empty placeholder values. It
+      # parses rows of BILLS.CSV and does not touch the network or the database, so it does not
       # need real credentials.
       - name: Run build-time tests
         run: |
           cp includes/settings-default.inc.php includes/settings.inc.php
-          cd deploy/tests/ && php bills.php && php committee_members.php
+          includes/vendor/bin/phpunit deploy/tests/PrepareBillTest.php
       # The artifact deliberately contains NO credentials. settings.inc.php is populated in the
       # deploy job instead, immediately before the bundle is pushed to CodeDeploy. Previously
       # this step ran after config_variables.sh and uploaded `path: .`, so every artifact was a
