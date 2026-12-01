@@ -50,8 +50,9 @@ jobs:
         aws s3 cp s3://deploy.richmondsunlight.com/test-data/local-test-records.sql.gz - \
           --only-show-errors | gunzip > deploy/local-test-records.sql
 
+    # Only the sample, since the committed test records are older than production's.
     - name: Build the test database
-      run: ./deploy/build_database.sh
+      run: ./deploy/build_database.sh --sample-only
 
     - name: Start Docker services
       run: docker compose up -d --build

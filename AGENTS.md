@@ -234,6 +234,9 @@ an update. `run.php` is CLI-only.
   November 16, 2026 stored most of it twice. `RsMachine\StatusHistoryDuplicates` merges such
   copies, via [utilities/merge_status_duplicates.php](utilities/merge_status_duplicates.php), and
   the two must match entries the same way
+- LIS's API still lists events that LIS has deleted (about 8% of 2026's), with a `DeletionDate`.
+  `Import::normalize_status_history()` marks them, and `store_status_history()` doesn't store them,
+  and removes any stored before they were deleted
 
 **4. CSV Fetching and Parsing**
 - CSV files are downloaded from LIS via [cron/fetch_csv.sh](cron/fetch_csv.sh) shell scripts
@@ -381,7 +384,9 @@ docker exec rs_machine includes/vendor/bin/phpunit --testsuite local --testdox
 ```
 The default suite excludes it, and its tests skip when the sample isn't loaded. The sample is loaded before
 the fixtures, so that where both have a record, production's is the one tested (every dump uses
-`INSERT IGNORE`, so the first loaded is kept).
+`INSERT IGNORE`, so the first loaded is kept). A bill that only the fixtures have is as old as they
+are, so it can fail a local test though production is right; CI avoids that by loading only the
+sample (`deploy/build_database.sh --sample-only`).
 [.github/workflows/local-tests.yml](.github/workflows/local-tests.yml) runs it on a schedule; it
 doesn't gate deployment, since a failure means something in the data needs fixing, not the code.
 Tests in it must state things true of any data, never expect particular records, and never print

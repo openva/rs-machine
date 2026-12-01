@@ -9,7 +9,19 @@
 # The MariaDB container loads this only when its volume is new, so after rebuilding, reload it
 # with: docker compose down -v && ./docker-run.sh
 
+# With --sample-only, the sample is all that's loaded, and it must be present. That's what the local
+# tests are run against in CI: the committed test records are months older than production's, so the
+# local tests would fail over bills that production has long since corrected.
+
 set -euo pipefail
+
+sample_only=false
+if [ "${1:-}" = "--sample-only" ]; then
+    sample_only=true
+elif [ $# -gt 0 ]; then
+    echo "Usage: $0 [--sample-only]" >&2
+    exit 1
+fi
 
 cd "$(dirname "$0")/.."
 
@@ -50,6 +62,14 @@ done
 # were discarded, and the local tests failed over data that production had long since corrected.
 sample="deploy/local-test-records.sql"
 
+if [ "$sample_only" = true ]; then
+    if [ ! -s "$sample" ]; then
+        echo "$sample is missing or empty, so a database of only the sample can't be built." >&2
+        exit 1
+    fi
+    files=()
+fi
+
 # Write to a temporary file, so a failure doesn't leave a partial database.sql behind.
 tmp_file="$(mktemp "$output.XXXXXX")"
 trap 'rm -f "$tmp_file"' EXIT
@@ -61,7 +81,7 @@ trap 'rm -f "$tmp_file"' EXIT
         cat "$sample"
         printf '\n'
     fi
-    for file in "${files[@]}"; do
+    for file in ${files[@]+"${files[@]}"}; do
         cat "$source_dir/deploy/mysql/$file"
         printf '\n'
     done
@@ -69,4 +89,4 @@ trap 'rm -f "$tmp_file"' EXIT
 chmod 644 "$tmp_file"
 mv "$tmp_file" "$output"
 
-echo "Built $output from richmondsunlight.com $(cd "$source_dir" && git log -1 --format='%h (%ad)' --date=short)$([ -s "$sample" ] && echo ', with the local sample')."
+echo "Built $output from richmondsunlight.com $(cd "$source_dir" && git log -1 --format='%h (%ad)' --date=short)$([ "$sample_only" = true ] && echo ' (its structure only)')$([ -s "$sample" ] && echo ', with the local sample')."
