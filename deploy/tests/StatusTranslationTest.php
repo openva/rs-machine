@@ -24,6 +24,7 @@ class StatusTranslationTest extends TestCase
             ['Tabled in Appropriations (22-Y 0-N)', 'failed committee'],
             ['Continued to 2027 in Finance and Appropriations', 'failed committee'],
             ['Continued pursuant to House Rule 22 to 2027 in Finance', 'failed committee'],
+            ['Continued  pursuant to House Rule 22 to 2027 in Courts of Justice', 'failed committee'],
             ['Failed to report from Courts of Justice with substitute', 'failed committee'],
             ['Stricken from docket by General Laws (22-Y 0-N)', 'failed committee'],
 

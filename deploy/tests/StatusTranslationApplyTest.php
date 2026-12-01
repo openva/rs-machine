@@ -84,6 +84,21 @@ class StatusTranslationApplyTest extends TestCase
     }
 
     /**
+     * HB447 (2026), abridged: LIS dated the continuation earlier that day than the rereferral that
+     * preceded it, and doubled a space in it.
+     */
+    public function testAContinuationSortedBeforeItsRereferralIsAFailure(): void
+    {
+        $this->entry('2026-02-13 14:30:00', 'Reported from Courts of Justice with substitute (13-Y 8-N)');
+        $this->entry('2026-02-16 05:00:00', 'Continued  pursuant to House Rule 22 to 2027 in Courts of Justice');
+        $this->entry('2026-02-16 10:31:45', 'Rereferred to Courts of Justice');
+
+        StatusTranslation::apply($this->dbh, self::SESSION_ID);
+
+        $this->assertSame('failed committee', $this->billStatus());
+    }
+
+    /**
      * LIS gives a continued bill's new-session record its whole history, including the previous
      * session's (HB9 (2027), abridged).
      */

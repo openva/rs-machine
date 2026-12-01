@@ -101,7 +101,8 @@ final class StatusTranslation
      */
     public static function translate(string $status, ?string $number = null): ?string
     {
-        $status = trim($status);
+        // LIS doubles some spaces ("Continued  pursuant to House Rule 22 to 2027").
+        $status = trim((string) preg_replace('/\s+/', ' ', $status));
         if (preg_match('/^Assigned Chapter/i', $status) === 1) {
             return $number !== null && preg_match('/^[hs]b\d/i', $number) === 1 ? 'enacted' : null;
         }
