@@ -43,13 +43,13 @@ class PartisanshipTest extends TestCase
         $this->assertSame(34, Partisanship::average([67, 0]));
     }
 
-    public function testScoresAndStoresOnTheCurrentTerm(): void
+    public function testScoresCurrentAndPastTerms(): void
     {
         $dbh = self::database();
         try {
             // The copatron: a delegate, then a senator, both as a Democrat.
             $copatron = self::addPerson($dbh, 'zzcopatron');
-            self::addTerm($dbh, $copatron, 'house', 'D', '2010-01-13', '2019-01-08');
+            $house = self::addTerm($dbh, $copatron, 'house', 'D', '2010-01-13', '2019-01-08');
             $current = self::addTerm($dbh, $copatron, 'senate', 'D', '2020-01-08', null);
 
             // The chief patron: a Republican delegate, then a Democratic senator.
@@ -75,9 +75,22 @@ class PartisanshipTest extends TestCase
             );
             $this->assertSame(34, Partisanship::forPerson($dbh, $copatron));
 
-            // Their score goes on their current term, not on the term whose ID is their person ID.
+            // Their current score goes on their current term, not on the term whose ID is their
+            // person ID.
             $this->assertSame($current, Partisanship::currentTerms($dbh)[$copatron] ?? null);
-            $this->assertSame($current, Partisanship::latestTerm($dbh, $copatron));
+
+            // Their House term is a past one, scored as it stood when it ended, before the Senate
+            // bill: the chief patrons were two Republicans (100), and the copatrons only
+            // themselves, a Democrat (0).
+            $this->assertSame(
+                [['term_id' => $house, 'person_id' => $copatron, 'through' => '2019-01-08']],
+                Partisanship::pastTerms($dbh, $copatron)
+            );
+            $this->assertEquals(
+                [['R' => 2], [], ['D' => 2]],
+                Partisanship::partyCounts($dbh, $copatron, '2019-01-08')
+            );
+            $this->assertSame(50, Partisanship::forPerson($dbh, $copatron, '2019-01-08'));
         } finally {
             self::cleanUp($dbh);
         }

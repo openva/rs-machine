@@ -17,18 +17,22 @@ use PDO;
  * were serving when the bill was introduced.
  *
  * Every reference to a legislator here is a person ID (people.id), and a score is stored on the
- * person's current term. (Until December 2026, cron/partisanship.php stored it on the term whose
+ * person's current term. Past terms are scored once, by utilities/score_partisanship.php, each as
+ * of the day it ended. (Until December 2026, cron/partisanship.php stored it on the term whose
  * ID was the person's ID, which, for anyone who took office after 2023, was somebody else's.)
  */
 final class Partisanship
 {
     /**
      * A person's score, or null if they've copatroned nothing, and nobody has copatroned their bills.
+     *
+     * @param string|null $through A date (YYYY-MM-DD): count only bills introduced on or before it,
+     *        to score a past term as it stood when the term ended. Null counts every bill.
      */
-    public static function forPerson(PDO $dbh, int $person_id): ?int
+    public static function forPerson(PDO $dbh, int $person_id, ?string $through = null): ?int
     {
         $measures = [];
-        foreach (self::partyCounts($dbh, $person_id) as $counts) {
+        foreach (self::partyCounts($dbh, $person_id, $through) as $counts) {
             $measure = self::measure($counts);
             if ($measure !== null) {
                 $measures[] = $measure;
@@ -47,18 +51,26 @@ final class Partisanship
      * bills have tens of thousands). DISTINCT keeps MariaDB from merging the counts into the outer
      * query, which would undo that.
      *
+     * @param string|null $through As for forPerson().
      * @return list<array<string,int>>
      */
-    public static function partyCounts(PDO $dbh, int $person_id): array
+    public static function partyCounts(PDO $dbh, int $person_id, ?string $through = null): array
     {
         $id = (int) $person_id;
+        $until = '';
+        if ($through !== null) {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $through) !== 1) {
+                throw new \InvalidArgumentException('Not a date: ' . $through);
+            }
+            $until = ' AND bills.date_introduced <= "' . $through . '"';
+        }
         $queries = [
             // The chief patrons of the bills that they copatron (in the bill's chamber).
             'SELECT DISTINCT bills.chief_patron_id AS person, bills.date_introduced AS date,
                 bills.chamber AS chamber, COUNT(*) AS number
             FROM bills_copatrons
             INNER JOIN bills ON bills.id = bills_copatrons.bill_id
-            WHERE bills_copatrons.legislator_id = ' . $id . '
+            WHERE bills_copatrons.legislator_id = ' . $id . $until . '
             GROUP BY bills.chief_patron_id, bills.date_introduced, bills.chamber',
 
             // The copatrons of the bills that they introduce.
@@ -66,7 +78,7 @@ final class Partisanship
                 NULL AS chamber, COUNT(*) AS number
             FROM bills_copatrons
             INNER JOIN bills ON bills.id = bills_copatrons.bill_id
-            WHERE bills.chief_patron_id = ' . $id . '
+            WHERE bills.chief_patron_id = ' . $id . $until . '
             GROUP BY bills_copatrons.legislator_id, bills.date_introduced',
 
             // All of the copatrons of the bills that they copatron (them included).
@@ -75,7 +87,7 @@ final class Partisanship
             FROM bills_copatrons
             INNER JOIN bills ON bills.id = bills_copatrons.bill_id
             WHERE bills_copatrons.bill_id IN
-                (SELECT bill_id FROM bills_copatrons WHERE legislator_id = ' . $id . ')
+                (SELECT bill_id FROM bills_copatrons WHERE legislator_id = ' . $id . ')' . $until . '
             GROUP BY bills_copatrons.legislator_id, bills.date_introduced',
         ];
 
@@ -152,15 +164,35 @@ final class Partisanship
     }
 
     /**
-     * A person's latest term (whether or not they're serving now), or null if they have none.
+     * Every term that isn't anybody's current one (see currentTerms()), with the date to score it
+     * through: the day it ended (or today, for the odd term with no end that isn't current).
+     *
+     * @return list<array{term_id:int,person_id:int,through:string}>
      */
-    public static function latestTerm(PDO $dbh, int $person_id): ?int
+    public static function pastTerms(PDO $dbh, ?int $person_id = null): array
     {
-        $stmt = $dbh->prepare('SELECT id FROM terms WHERE person_id = ? ORDER BY date_started DESC, id DESC LIMIT 1');
-        $stmt->execute([$person_id]);
-        $id = $stmt->fetchColumn();
+        $current = array_values(self::currentTerms($dbh));
+        $stmt = $dbh->prepare(
+            'SELECT id, person_id, COALESCE(LEAST(date_ended, CURDATE()), CURDATE()) AS through
+            FROM terms
+            WHERE (? IS NULL OR person_id = ?)
+            ORDER BY person_id, date_started'
+        );
+        $stmt->execute([$person_id, $person_id]);
 
-        return $id === false ? null : (int) $id;
+        $terms = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            if (in_array((int) $row['id'], $current, true)) {
+                continue;
+            }
+            $terms[] = [
+                'term_id' => (int) $row['id'],
+                'person_id' => (int) $row['person_id'],
+                'through' => (string) $row['through'],
+            ];
+        }
+
+        return $terms;
     }
 
     public static function store(PDO $dbh, int $term_id, int $score): void

@@ -483,12 +483,8 @@ if ($result !== false && mysqli_num_rows($result) > 0) {
 
         # Update the votes table with this contested rating.
         $sql = 'UPDATE votes
-				SET contested=' . $vote['contested'];
-        # If the vote wasn't contested, then it also wasn't partisan.
-        if ($vote['contested'] == 0) {
-            $sql .= ', partisanship=0';
-        }
-        $sql .= ' WHERE id=' . $vote['id'];
+				SET contested=' . $vote['contested'] . '
+				WHERE id=' . $vote['id'];
         $query($sql);
     }
 }
