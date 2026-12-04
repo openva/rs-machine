@@ -16,21 +16,6 @@ $import = new Import($log);
 # Run those functions that are necessary prior to loading this specific page.
 $db = new PDO(PDO_DSN, PDO_USERNAME, PDO_PASSWORD, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT));
 
-// LEGISLATOR ID TRANSLATION
-$sql = 'SELECT id, lis_id, chamber
-		FROM representatives
-		WHERE date_ended IS NULL AND lis_id IS NOT NULL
-		ORDER BY id ASC';
-$result = $db->query($sql);
-if (($result === false) || ($result->rowCount() == 0)) {
-    $log->put('No legislators were found in the database, which seems bad.', 10);
-    return false;
-}
-$legislators = array();
-while ($legislator = $result->fetch(PDO::FETCH_ASSOC)) {
-    $legislators[] = $legislator;
-}
-
 # COMMITTEE ID TRANSLATION
 $sql = 'SELECT id, lis_id, chamber
 		FROM committees
@@ -126,6 +111,10 @@ file_put_contents($votes_file_path, json_encode($votes));
 
 // Each voter's person ID, by LIS member ID (see RsMachine\SessionMembers).
 $session_members = \RsMachine\SessionMembers::lookUp($db, (int) SESSION_ID);
+if ($session_members === []) {
+    $log->put('No legislators were found in the database, which seems bad.', 10);
+    return false;
+}
 
 // Iterate through the API response, which is a list of every vote cast so far in this session
 foreach ($votes as $vote) {

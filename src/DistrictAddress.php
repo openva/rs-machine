@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace RsMachine;
 
 /**
- * Legislators' district office addresses (`terms.address_district`, `representatives.address_district`)
+ * Legislators' district office addresses (`terms.address_district`)
  * in the one form the website displays properly: "street, city, ST ZIP".
  *
  * The website's Legislator::get() puts a line break before the city by splitting the address on

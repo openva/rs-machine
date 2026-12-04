@@ -24,10 +24,16 @@ $page_title = 'Calculate Vote Partisanship';
 $site_section = '';
 
 # PAGE CONTENT
-$sql = 'SELECT vote_id AS id, vote, representatives.party, COUNT(*) AS count
+# Each legislator's party as of the vote (or the start of its session, if its date isn't known).
+$sql = 'SELECT vote_id AS id, vote, terms.party, COUNT(*) AS count
 		FROM representatives_votes
-		LEFT JOIN representatives ON representatives_votes.representative_id = representatives.id
-		LEFT JOIN votes ON representatives_votes.vote_id = votes.id
+		INNER JOIN votes ON representatives_votes.vote_id = votes.id
+		INNER JOIN sessions ON votes.session_id = sessions.id'
+    . Legislator::termJoin(
+        'representatives_votes.representative_id',
+        'COALESCE(votes.date, sessions.date_started)',
+        'votes.chamber'
+    ) . '
 		WHERE votes.partisanship IS NULL
 		GROUP BY id, party, vote';
 $result = mysqli_query($GLOBALS['db'], $sql);

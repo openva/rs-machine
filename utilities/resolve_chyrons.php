@@ -231,12 +231,15 @@
 # MATCH UNRESOLVED LEGISLATORS
 ###
 
-# Select a listing of all legislators, parties, and placenames.
- $sql = 'SELECT representatives.id, representatives.chamber, representatives.name,
-		representatives.party, representatives.place, districts.number AS district
-		FROM representatives
+# Select a listing of all legislators, parties, and placenames: one for each term, since each was
+# shown as they were then. (The ID is the person's, as video_index.linked_id holds.)
+ $sql = 'SELECT terms.person_id AS id, terms.chamber, people.name,
+		terms.party, terms.place, districts.number AS district
+		FROM terms
+		INNER JOIN people
+			ON terms.person_id = people.id
 		LEFT JOIN districts
-			ON representatives.district_id = districts.id';
+			ON terms.district_id = districts.id';
 // LIMIT THIS TO THOSE LEGISLATORS WHO ARE IN OFFICE ON THE DATE OF THIS VIDEO
  $result = mysqli_query($GLOBALS['db'], $sql);
  if (mysqli_num_rows($result) > 0) {
@@ -267,11 +270,13 @@
 # Select a list of legislators by last name, party, and placename. This is for those times when
 # legislative video producers decided to identify legislators only by last name, replacing the
 # abbreviated title ("Sen.") with the full title ("Senator"), and failing to specify the district #.
- $sql = 'SELECT representatives.id, representatives.chamber, representatives.name,
-		representatives.party, representatives.place, districts.number AS district
-		FROM representatives
+ $sql = 'SELECT terms.person_id AS id, terms.chamber, people.name,
+		terms.party, terms.place, districts.number AS district
+		FROM terms
+		INNER JOIN people
+			ON terms.person_id = people.id
 		LEFT JOIN districts
-			ON representatives.district_id = districts.id';
+			ON terms.district_id = districts.id';
 // LIMIT THIS TO THOSE LEGISLATORS WHO ARE IN OFFICE ON THE DATE OF THIS VIDEO
  $result = mysqli_query($GLOBALS['db'], $sql);
  if (mysqli_num_rows($result) > 0) {

@@ -11,7 +11,7 @@ use PDO;
  *
  * LIS identifies legislators by member ID, and Richmond Sunlight by person ID (people.id), which
  * is what bills.chief_patron_id, bills_copatrons.legislator_id, representatives_votes.
- * representative_id, committee_members.representative_id and representatives.id all hold.
+ * representative_id and committee_members.representative_id all hold.
  *
  * A member ID is looked up among everyone who served during the session, by the term they served
  * it in, not just among current legislators: that would lose the copatronages and votes of anyone

@@ -5,11 +5,13 @@ declare(strict_types=1);
 /**
  * Populate the legacy representatives table from the new people + terms tables.
  *
+ * Only the website's search index (sphinx.conf) still reads it, for legislators' names. Once that
+ * reads people instead, this can stop, and the table can be dropped.
+ *
  * representatives has one row per person (shortname is unique), but a person can have several
  * terms, each of which updates that row. So terms are written oldest first, with any current term
  * last, leaving each row with the person's current term. (In order of term ID, a term added for
- * past service would overwrite the current one, and with it the LIS ID that vote.php and
- * copatrons.php look legislators up by.)
+ * past service would overwrite the current one.)
  *
  * Each row's ID is its person's ID (people.id), which is what bills.chief_patron_id,
  * bills_copatrons.legislator_id, representatives_votes.representative_id and the website's other

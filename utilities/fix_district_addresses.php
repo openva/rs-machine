@@ -5,8 +5,8 @@
  * properly, "street, city, ST ZIP" (see RsMachine\DistrictAddress).
  *
  * legislators.php rewrites current legislators' addresses as it refreshes them, 10 a day, but never
- * former legislators', and representatives_table.php never updates the addresses it has copied to
- * `representatives`. This fixes both tables, and every term. It's safe to rerun.
+ * former legislators'. This fixes every term. It's safe to rerun. (The legacy `representatives`
+ * table's addresses are left alone: nothing reads them any more.)
  *
  * Usage: php utilities/fix_district_addresses.php [--apply]
  *
@@ -40,10 +40,6 @@ $tables = [
     'terms' => [
         'select' => 'SELECT id, person_id, address_district FROM terms WHERE address_district IS NOT NULL',
         'update' => 'UPDATE terms SET address_district = :address, date_modified = date_modified WHERE id = :id',
-    ],
-    'representatives' => [
-        'select' => 'SELECT id, id AS person_id, address_district FROM representatives WHERE address_district IS NOT NULL',
-        'update' => 'UPDATE representatives SET address_district = :address, date_modified = date_modified WHERE id = :id',
     ],
 ];
 

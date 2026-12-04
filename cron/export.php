@@ -134,20 +134,21 @@ if (mysqli_num_rows($result) > 0) {
 
 
 # A list of legislators.
-$sql = 'SELECT representatives.chamber, representatives.name, representatives.date_started,
-		representatives.party, districts.number, districts.description, representatives.sex,
-		representatives.email, representatives.url, representatives.place,
-        representatives.lis_shortname, representatives.lis_shortname, representatives.lis_id,
-        representatives.shortname, representatives.sbe_id
-		FROM representatives
+# (Those in office now, by their current term.)
+$sql = 'SELECT terms.chamber, people.name, terms.date_started,
+		terms.party, districts.number, districts.description, people.sex,
+		terms.email, terms.url, terms.place,
+        terms.lis_shortname, terms.lis_id,
+        people.shortname, terms.sbe_id
+		FROM people' . Legislator::termJoin('people.id', 'CURDATE()') . '
 		LEFT JOIN districts
-			ON representatives.district_id=districts.id
-		WHERE representatives.date_ended IS NULL OR representatives.date_ended > now()
-		ORDER BY name ASC';
+			ON terms.district_id=districts.id
+		WHERE terms.date_started <= CURDATE() AND (terms.date_ended IS NULL OR terms.date_ended >= CURDATE())
+		ORDER BY people.name COLLATE utf16_unicode_ci ASC';
 $result = mysqli_query($GLOBALS['db'], $sql);
 if (mysqli_num_rows($result) > 0) {
     $csv_header = array('Chamber', 'Name', 'Date Started', 'Party', 'District #',
-        'District Description', 'Sex', 'E-Mail', 'Website', 'Place Name', 'Longitude', 'Latitude',
+        'District Description', 'Sex', 'E-Mail', 'Website', 'Place Name',
         'LIS ID 1', 'LIS ID 2', 'RS ID', 'SBE ID');
     # Open a handle to write a file.
     $fp = fopen($downloads_dir . 'legislators.csv', 'w');
@@ -171,10 +172,10 @@ if (mysqli_num_rows($result) > 0) {
 
 # A list of bills.
 $sql = 'SELECT sessions.year, bills.chamber, bills.number, bills.catch_line,
-		representatives.name AS patron, summary, status, outcome, date_introduced
+		people.name AS patron, summary, status, outcome, date_introduced
 		FROM bills
-		LEFT JOIN representatives
-			ON bills.chief_patron_id = representatives.id
+		LEFT JOIN people
+			ON bills.chief_patron_id = people.id
 		LEFT JOIN sessions
 			ON bills.session_id=sessions.id
 		ORDER BY sessions.year ASC, bills.chamber DESC,
@@ -236,13 +237,14 @@ if (mysqli_num_rows($result) > 0) {
  * A list of committees and their members.
  */
 $sql = 'SELECT CONCAT(UPPER(SUBSTRING(committees.chamber, 1, 1)), SUBSTRING(committees.chamber FROM 2), " ", committees.name) AS committee,
-		representatives.name_formatted AS name, representatives.shortname AS id,
+		terms.name_formatted AS name, people.shortname AS id,
 		committee_members.position
 		FROM committees
 		LEFT JOIN committee_members
 			ON committees.id = committee_members.committee_id
-		LEFT JOIN representatives
-			ON committee_members.representative_id = representatives.id
+		LEFT JOIN people
+			ON committee_members.representative_id = people.id'
+        . Legislator::termJoin('committee_members.representative_id', 'CURDATE()', 'committees.chamber') . '
 		WHERE
             committees.parent_id IS NULL AND
             committee_members.date_ended IS NULL AND
@@ -334,12 +336,12 @@ if (is_writeable($filename)) {
 
     # Get a listing of every clip.
     $sql = 'SELECT files.path, files.date, files.chamber, video_clips.time_start, video_clips.time_end,
-				representatives.shortname AS legislator, UPPER(bills.number) AS bill
+				people.shortname AS legislator, UPPER(bills.number) AS bill
 			FROM video_clips
 			LEFT JOIN files
 				ON video_clips.file_id = files.id
-			LEFT JOIN representatives
-				ON video_clips.legislator_id = representatives.id
+			LEFT JOIN people
+				ON video_clips.legislator_id = people.id
 			LEFT JOIN bills
 				ON video_clips.bill_id = bills.id
 			ORDER BY files.date ASC, files.chamber ASC, video_clips.time_start ASC';
