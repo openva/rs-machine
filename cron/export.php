@@ -201,16 +201,19 @@ if (mysqli_num_rows($result) > 0) {
 }
 
 
-# A list of bills by section number.
+# A list of bills by section number: every section a bill names, whether or not it's in the
+# current Code (a bill may create it, or it may since have been repealed), except for what was
+# misread from a bill's text as a section number, such as "60-day". The pattern is
+# SECTION_NUMBER_PATTERN, in richmondsunlight.com's functions.inc.php, which every section in the
+# Code matches.
 $sql = 'SELECT sessions.year, UPPER(bills.number) AS bill, bills_section_numbers.section_number
 		FROM bills
-		LEFT JOIN bills_section_numbers
+		INNER JOIN bills_section_numbers
 			ON bills.id = bills_section_numbers.bill_id
-		LEFT JOIN vacode
-			ON bills_section_numbers.section_number = vacode.section_number
 		LEFT JOIN sessions
 			ON bills.session_id = sessions.id
-		WHERE vacode.section_number IS NOT NULL
+		WHERE bills_section_numbers.section_number
+			REGEXP "^[0-9]+([.][0-9]+[A-Z]?)?-[0-9]+([.][0-9]+)*(:[0-9]+([.][0-9]+)*)?$"
 		ORDER BY year ASC,
 		SUBSTRING(bills.number FROM 1 FOR 2) ASC,
 		CAST(LPAD(SUBSTRING(bills.number FROM 3), 4, "0") AS unsigned) ASC';
