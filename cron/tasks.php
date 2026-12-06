@@ -120,6 +120,15 @@ return [
                     . 'sections that code_sections couldn\'t, or whose place has changed.',
     ],
 
+    'related_bills' => [
+        'schedule' => '55 4 * * *',
+        'in_all'   => false,
+        'timeout'  => 600,
+        'per_session' => true,
+        'comment'  => 'Nightly, after code_placement (4:40), so that it sees where new sections are. '
+                    . 'Takes about 10 seconds for a session.',
+    ],
+
     'copatrons' => [
         'schedule' => null,
         'in_all'   => true,
