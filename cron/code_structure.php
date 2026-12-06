@@ -16,7 +16,13 @@ $hash_path = __DIR__ . '/hashes/code-structure.md5';
 $zip_path = tempnam(sys_get_temp_dir(), 'code-json-');
 
 try {
-    CodeStructure::download($zip_path);
+    // A refused download (by Cloudflare, say) fails the task, which logs why, and to Slack. The
+    // tables are left as they are.
+    try {
+        CodeStructure::download($zip_path);
+    } catch (RuntimeException $e) {
+        return TaskResult::failed($e->getMessage());
+    }
 
     $hash = md5_file($zip_path);
     $loaded = (int) $dbh->query('SELECT COUNT(*) FROM code_sections')->fetchColumn();

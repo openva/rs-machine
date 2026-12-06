@@ -90,6 +90,70 @@ class CodeStructureTest extends TestCase
         $this->assertSame([['1-200', '1-201']], $code['references']);
     }
 
+    /**
+     * Cloudflare's "Just a moment..." page, which a server can't get past.
+     */
+    public function testExplainsACloudflareChallenge(): void
+    {
+        $message = CodeStructure::refusal(403, ['cf-mitigated' => 'challenge', 'cf-ray' => '8f1a2b3c4d5e6f70-IAD'],
+            CodeStructure::URL);
+
+        $this->assertStringContainsString('Cloudflare challenged the download of ' . CodeStructure::URL, $message);
+        $this->assertStringContainsString('Ray ID 8f1a2b3c4d5e6f70-IAD', $message);
+        $this->assertStringContainsString('Security Events', $message);
+        $this->assertStringContainsString('Bot Fight Mode', $message);
+    }
+
+    public function testExplainsOtherCloudflareMitigations(): void
+    {
+        $message = CodeStructure::refusal(403, ['cf-mitigated' => 'block'], CodeStructure::URL);
+
+        $this->assertStringContainsString('Cloudflare stopped the download', $message);
+        $this->assertStringContainsString('cf-mitigated: block', $message);
+        $this->assertStringNotContainsString('Bot Fight Mode', $message);
+    }
+
+    /**
+     * A 403 that Cloudflare didn't cause came from vacode.org's own server.
+     */
+    public function testExplainsARefusalByTheServer(): void
+    {
+        $message = CodeStructure::refusal(403, ['cf-ray' => '8f1a2b3c4d5e6f70-IAD'], CodeStructure::URL);
+
+        $this->assertStringContainsString('vacode.org refused the download', $message);
+        $this->assertStringContainsString('HTTP 403, Ray ID 8f1a2b3c4d5e6f70-IAD', $message);
+        $this->assertStringNotContainsString('challenged', $message);
+    }
+
+    public function testReportsOtherStatuses(): void
+    {
+        $this->assertSame(
+            'vacode.org answered HTTP 404 for ' . CodeStructure::URL . ', so the Code\'s structure wasn\'t updated.',
+            CodeStructure::refusal(404, [], CodeStructure::URL)
+        );
+    }
+
+    /**
+     * A real download of a file that isn't there, which vacode.org redirects to a page.
+     */
+    public function testADownloadOfSomethingElseSaysWhat(): void
+    {
+        $this->zip = tempnam(sys_get_temp_dir(), 'code-json-test-');
+
+        $message = null;
+        try {
+            CodeStructure::download($this->zip, 'https://vacode.org/downloads/current/no-such-file.zip');
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+
+        $this->assertNotNull($message, 'A download that isn\'t there should have failed.');
+        if (str_starts_with($message, 'Unable to download')) {
+            $this->markTestSkipped('vacode.org can\'t be reached: ' . $message);
+        }
+        $this->assertMatchesRegularExpression('/rather than a zip file|HTTP \d{3}/', $message);
+    }
+
     public function testAFileThatIsntAZipIsAnError(): void
     {
         $this->zip = tempnam(sys_get_temp_dir(), 'code-json-test-');

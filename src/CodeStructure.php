@@ -34,7 +34,7 @@ final class CodeStructure
     /**
      * Download vacode.org's bulk JSON to a file.
      *
-     * @throws RuntimeException If it can't be downloaded.
+     * @throws RuntimeException If it can't be downloaded, saying why (see refusal()).
      */
     public static function download(string $path, string $url = self::URL): void
     {
@@ -43,22 +43,84 @@ final class CodeStructure
             throw new RuntimeException('Unable to write to ' . $path);
         }
 
+        // The last response's headers, by lowercase name. A redirect starts a new response.
+        $headers = [];
         $curl = curl_init($url);
         curl_setopt_array($curl, [
             CURLOPT_FILE           => $file,
             CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_FAILONERROR    => true,
             CURLOPT_CONNECTTIMEOUT => 30,
             CURLOPT_TIMEOUT        => 600,
             CURLOPT_USERAGENT      => 'Richmond Sunlight',
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$headers): int {
+                if (str_starts_with($line, 'HTTP/')) {
+                    $headers = [];
+                } elseif (str_contains($line, ':')) {
+                    [$name, $value] = explode(':', $line, 2);
+                    $headers[strtolower(trim($name))] = trim($value);
+                }
+
+                return strlen($line);
+            },
         ]);
         $ok = curl_exec($curl);
         $error = curl_error($curl);
+        $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        $landed = (string) curl_getinfo($curl, CURLINFO_EFFECTIVE_URL);
         fclose($file);
 
         if ($ok === false) {
             throw new RuntimeException('Unable to download ' . $url . ': ' . $error);
         }
+        if ($status !== 200) {
+            throw new RuntimeException(self::refusal($status, $headers, $url));
+        }
+
+        // vacode.org redirects a file that isn't there to a page, rather than answering 404.
+        $type = $headers['content-type'] ?? 'nothing';
+        if (!preg_match('#^application/(zip|x-zip-compressed|octet-stream)\b#i', $type)) {
+            throw new RuntimeException('vacode.org sent ' . $type . ' from ' . $landed . ', rather than a zip'
+                . ' file, for ' . $url . ', so the Code\'s structure wasn\'t updated. If the download has'
+                . ' moved, change CodeStructure::URL.');
+        }
+    }
+
+    /**
+     * Why a download was refused, and what to do about it.
+     *
+     * vacode.org is behind Cloudflare, which marks a challenge page (the "Just a moment..." page,
+     * which only a browser can get past) with "cf-mitigated: challenge", and each response with a
+     * Ray ID ("cf-ray"), by which Cloudflare's Security Events finds the request and what stopped
+     * it. Bot Fight Mode challenges servers' downloads, and Cloudflare's custom rules can't skip
+     * it; an IP Access rule that allows the server's IP can.
+     *
+     * @param array<string, string> $headers The response's headers, by lowercase name.
+     */
+    public static function refusal(int $status, array $headers, string $url): string
+    {
+        $ray = isset($headers['cf-ray']) ? ', Ray ID ' . $headers['cf-ray'] : '';
+        $mitigated = $headers['cf-mitigated'] ?? null;
+
+        if ($mitigated === 'challenge') {
+            return 'Cloudflare challenged the download of ' . $url . ' (HTTP ' . $status . $ray . '), as if this'
+                . ' server were a bot, so the Code\'s structure wasn\'t updated. Find the request in'
+                . ' Cloudflare\'s Security Events for vacode.org, whose "Service" says what challenged it. If'
+                . ' it\'s Bot Fight Mode, which custom rules can\'t skip, add an IP Access rule allowing this'
+                . ' server\'s IP, or turn Bot Fight Mode off (Security > Settings, filtered by Bot traffic).';
+        }
+        if ($mitigated !== null) {
+            return 'Cloudflare stopped the download of ' . $url . ' (HTTP ' . $status . ', cf-mitigated: '
+                . $mitigated . $ray . '), so the Code\'s structure wasn\'t updated. Find the request in'
+                . ' Cloudflare\'s Security Events for vacode.org, whose "Service" says what stopped it.';
+        }
+        if ($status === 403) {
+            return 'vacode.org refused the download of ' . $url . ' (HTTP 403' . $ray . '), so the Code\'s'
+                . ' structure wasn\'t updated. Cloudflare didn\'t challenge it (there\'s no cf-mitigated'
+                . ' header), so vacode.org\'s server refused it: check that the file can be read there.';
+        }
+
+        return 'vacode.org answered HTTP ' . $status . ' for ' . $url . $ray . ', so the Code\'s structure'
+            . ' wasn\'t updated.';
     }
 
     /**
