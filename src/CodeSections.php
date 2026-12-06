@@ -22,6 +22,12 @@ final class CodeSections
      */
     private const SECTION = '\d+(?:\.\d+)?[A-Z]?-\d+(?:\.\d+)*(?::\d+(?:\.\d+)*)?';
 
+    /** The units of the Code that an enactment clause can put a section in. */
+    private const UNIT = 'title|subtitle|part|subpart|chapter|article';
+
+    /** A unit's identifier: 58.1, 3.1, III (a subtitle), or A (a part). */
+    private const IDENTIFIER = '(?:\d+(?:\.\d+)*[A-Z]?|[IVXLC]+|[A-Z])';
+
     /** The most sections that "X through Y" is expanded into. */
     private const MAX_RANGE = 200;
 
@@ -32,30 +38,10 @@ final class CodeSections
      */
     public static function fromText(string $html): array
     {
-        $text = preg_replace('#</p\s*>|<br\s*/?>#i', "\n", $html) ?? $html;
-        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = str_replace("\u{00A0}", ' ', $text);
-
         $sections = [];
-        foreach (preg_split('/\n+/', $text) ?: [] as $paragraph) {
-            $paragraph = trim((string) preg_replace('/\s+/u', ' ', $paragraph));
-            if (!self::isEnactmentClause($paragraph)) {
-                continue;
-            }
-
-            // What follows "as follows:" is the law itself, which may cite other sections.
-            $paragraph = preg_split('/\bas follows\b/i', $paragraph)[0];
-
-            preg_match_all(
-                '/(?<![\w.-])(' . self::SECTION . ')(?:,? through (' . self::SECTION . '))?(?![\w-])/',
-                $paragraph,
-                $matches,
-                PREG_SET_ORDER
-            );
-            foreach ($matches as $match) {
-                foreach (self::expand($match[1], $match[2] ?? '') as $section) {
-                    $sections[$section] = true;
-                }
+        foreach (self::clauses($html) as $clause) {
+            foreach (self::sectionsIn($clause) as $section) {
+                $sections[$section] = true;
             }
         }
 
@@ -63,8 +49,92 @@ final class CodeSections
     }
 
     /**
+     * Where a bill's enactment clauses put the sections that they add, for those that they say:
+     * "by adding in Article 2 of Chapter 3 of Title 15.2 a section numbered 15.2-311.1", or "by
+     * adding in Chapter 6 of Title 58.1 an article numbered 3.1, consisting of sections numbered
+     * 58.1-662.1 through 58.1-662.5" (which go in chapter 6, since article 3.1 is new).
+     *
+     * @return array<string, list<array{0: string, 1: string}>> Section number => the units that
+     *     contain it, as labels and identifiers, broadest first: [['title', '58.1'], ['chapter', '6']].
+     *     ("In Article 2 of Chapter 3", which names no title, has none.)
+     */
+    public static function containers(string $html): array
+    {
+        $containers = [];
+        foreach (self::clauses($html) as $clause) {
+            // Each "by adding" names a place, and the sections that go there.
+            $additions = preg_split('/\bby adding\b/i', $clause) ?: [];
+            array_shift($additions);
+            foreach ($additions as $addition) {
+                if (preg_match('/^\s*in ((?:(?:' . self::UNIT . ')\s+' . self::IDENTIFIER . '(?:\s+of\s+|(?=[\s,])))+)/i',
+                    $addition, $place) !== 1) {
+                    continue;
+                }
+                preg_match_all('/(' . self::UNIT . ')\s+(' . self::IDENTIFIER . ')/i', $place[1], $units, PREG_SET_ORDER);
+                $container = array_reverse(array_map(
+                    static fn(array $unit): array => [strtolower($unit[1]), $unit[2]],
+                    $units
+                ));
+
+                foreach (self::sectionsIn($addition) as $section) {
+                    $containers[$section] = $container;
+                }
+            }
+        }
+
+        return $containers;
+    }
+
+    /**
+     * A bill's enactment clauses, each as one line of text, without what follows "as follows:",
+     * which is the law itself, and may cite other sections.
+     *
+     * @return list<string>
+     */
+    private static function clauses(string $html): array
+    {
+        $text = preg_replace('#</p\s*>|<br\s*/?>#i', "\n", $html) ?? $html;
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = str_replace("\u{00A0}", ' ', $text);
+
+        $clauses = [];
+        foreach (preg_split('/\n+/', $text) ?: [] as $paragraph) {
+            $paragraph = trim((string) preg_replace('/\s+/u', ' ', $paragraph));
+            if (self::isEnactmentClause($paragraph)) {
+                $clauses[] = preg_split('/\bas follows\b/i', $paragraph)[0];
+            }
+        }
+
+        return $clauses;
+    }
+
+    /**
+     * The sections named in some text, with ranges expanded.
+     *
+     * @return list<string>
+     */
+    private static function sectionsIn(string $text): array
+    {
+        preg_match_all(
+            '/(?<![\w.-])(' . self::SECTION . ')(?:,? through (' . self::SECTION . '))?(?![\w-])/',
+            $text,
+            $matches,
+            PREG_SET_ORDER
+        );
+
+        $sections = [];
+        foreach ($matches as $match) {
+            foreach (self::expand($match[1], $match[2] ?? '') as $section) {
+                $sections[] = $section;
+            }
+        }
+
+        return $sections;
+    }
+
+    /**
      * Parse the latest text of each of a session's bills that hasn't been parsed yet, and store
-     * its sections.
+     * its sections, and where each is in the Code (see CodePlacement).
      *
      * @param array<int,int> $parsed Bill ID => the ID of the text whose sections are stored.
      * @param int            $limit  The most bills to parse.
@@ -90,12 +160,14 @@ final class CodeSections
         $stored = $dbh->prepare('SELECT section_number FROM bills_section_numbers WHERE bill_id = :bill_id');
         $delete = $dbh->prepare('DELETE FROM bills_section_numbers WHERE bill_id = :bill_id');
         $insert = $dbh->prepare(
-            'INSERT INTO bills_section_numbers (full_text_id, bill_id, section_number, date_created)
-            VALUES (:full_text_id, :bill_id, :section_number, NOW())'
+            'INSERT INTO bills_section_numbers (full_text_id, bill_id, section_number, structure_token, date_created)
+            VALUES (:full_text_id, :bill_id, :section_number, :structure_token, NOW())'
         );
         $relabel = $dbh->prepare(
-            'UPDATE bills_section_numbers SET full_text_id = :full_text_id WHERE bill_id = :bill_id'
+            'UPDATE bills_section_numbers SET full_text_id = :full_text_id, structure_token = :structure_token
+            WHERE bill_id = :bill_id AND section_number = :section_number'
         );
+        $placement = null;
 
         $done = 0;
         foreach ($latest as $bill_id => $full_text_id) {
@@ -108,7 +180,10 @@ final class CodeSections
             $done++;
 
             $text->execute([':id' => $full_text_id]);
-            $sections = self::fromText((string) $text->fetchColumn());
+            $html = (string) $text->fetchColumn();
+            $sections = self::fromText($html);
+            $containers = self::containers($html);
+            $placement ??= CodePlacement::load($dbh);
 
             $stored->execute([':bill_id' => $bill_id]);
             $previous = $stored->fetchAll(PDO::FETCH_COLUMN);
@@ -118,18 +193,17 @@ final class CodeSections
 
             $dbh->beginTransaction();
             try {
-                if ($previous === $sorted) {
-                    // The same sections, from a newer version.
-                    $relabel->execute([':full_text_id' => $full_text_id, ':bill_id' => $bill_id]);
-                } else {
+                // The same sections, from a newer version, are relabeled; otherwise, replaced.
+                if ($previous !== $sorted) {
                     $delete->execute([':bill_id' => $bill_id]);
-                    foreach ($sections as $section) {
-                        $insert->execute([
-                            ':full_text_id' => $full_text_id,
-                            ':bill_id' => $bill_id,
-                            ':section_number' => $section,
-                        ]);
-                    }
+                }
+                foreach ($sections as $section) {
+                    ($previous === $sorted ? $relabel : $insert)->execute([
+                        ':full_text_id' => $full_text_id,
+                        ':bill_id' => $bill_id,
+                        ':section_number' => $section,
+                        ':structure_token' => $placement->place($section, $containers[$section] ?? []),
+                    ]);
                 }
                 $dbh->commit();
             } catch (\Throwable $e) {

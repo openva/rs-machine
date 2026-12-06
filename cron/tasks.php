@@ -111,6 +111,15 @@ return [
                     . 'only (Jan-Mar, Oct-Dec).',
     ],
 
+    'code_placement' => [
+        'schedule' => '40 4 * * *',
+        'in_all'   => false,
+        'timeout'  => 600,
+        'per_session' => true,
+        'comment'  => 'Nightly, after code_structure (4:20 on the 5th) reloads the Code. Places the '
+                    . 'sections that code_sections couldn\'t, or whose place has changed.',
+    ],
+
     'copatrons' => [
         'schedule' => null,
         'in_all'   => true,
