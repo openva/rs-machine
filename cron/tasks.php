@@ -328,6 +328,15 @@ return [
                     . 'Unrelated to LIS, so it runs around the clock.',
     ],
 
+    'code_structure' => [
+        'schedule' => '20 4 5 * *',
+        'in_all'   => false,
+        'timeout'  => 900,
+        'comment'  => 'Loads the Code of Virginia\'s structure and citations from vacode.org\'s bulk '
+                    . 'download (about 116 MB). Monthly, on the 5th: vacode.org updates on the 2nd. '
+                    . 'Replaces the tables only when the download has changed.',
+    ],
+
     'sessions' => [
         'schedule' => '50 5 * * *',
         'in_all'   => false,
