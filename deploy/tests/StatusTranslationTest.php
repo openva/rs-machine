@@ -62,12 +62,18 @@ class StatusTranslationTest extends TestCase
             ['Incorporated by Finance (HB979-Watts)  (Voice Vote)', 'incorporated'],
             ['Stricken at request of Patron in Commerce and Labor', 'stricken'],
             ['Stricken at the request of Patron in Courts of Justice (13-Y 0-N)', 'stricken'],
+            ['Stricken from House calendar', 'stricken'],
+            ['Stricken from Senate calendar (38-Y 0-N)', 'stricken'],
+            ["Bill became law without Governor's signature, Chapter 828 (effective 7/1/06)", 'enacted'],
+            ['Bill became law, Chapter 734 (effective 1/1/13)', 'enacted'],
+            ['Continued with amendments to 2013 in Courts of Justice', 'failed committee'],
             ['Signed by President', 'passed'],
             ['Approved by Governor-Chapter 981 (effective 7/1/26)', 'signed by governor'],
             ['Vetoed by Governor', 'vetoed by governor'],
 
             // Entries that don't change a bill's status
             ['Passed by for the day', null],
+            ['Bill text as passed House and Senate (HB2137ER)', null],
             ['Read second time', null],
             ['Fiscal Impact statement From TAX (2/1/2026 10:04 am)', null],
             ['Conference report agreed to by Senate (24-Y 15-N 0-A)', null],

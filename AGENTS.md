@@ -361,9 +361,13 @@ real). LIS dates most committee actions at midnight, so the referral that preced
 it; a same-day referral to a committee that failed the bill doesn't set its status. Subcommittees'
 entries are out of order too: a subcommittee's recommendation is dated after its committee's
 action, so it doesn't count when a committee acted on the bill that day, and LIS assigns some bills
-to a subcommittee after a committee failed them, which doesn't count either. "Assigned
+to a subcommittee after a committee failed them, or after they passed or failed outright (years
+later, for some), which doesn't count either. "Assigned
 Chapter" enacts a bill (not a resolution, since constitutional amendments get chapters too),
-unless the governor's signature was recorded. `setOutcomes()` sets bills' outcomes (`bills.outcome`) from their statuses.
+unless the governor's signature was recorded. `apply()` translates every entry on every run, not
+only those without a translation, so a change to the rules corrects what's stored (the importer
+before it translated "Bill text as passed House and Senate", which records no action, as "passed
+house"). `setOutcomes()` sets bills' outcomes (`bills.outcome`) from their statuses.
 [utilities/translate_statuses.php](utilities/translate_statuses.php) applies them to past
 sessions, which cleanup.php doesn't revisit, setting outcomes but not clearing them (a bill left in
 committee when a session ended failed, though its status doesn't say so). `WebsiteArchiving` and `WaybackMachine` are

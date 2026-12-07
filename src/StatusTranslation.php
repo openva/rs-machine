@@ -46,7 +46,7 @@ final class StatusTranslation
             ['failed committee', "/^{$p}Tabled in /"],
             ['failed committee', "/^{$p}Passed by (?:in |indefinitely)/"],
             ['failed committee', '/Failed to report/'],
-            ['failed committee', '/^Continued to |^Continued pursuant to .* to \d{4}/'],
+            ['failed committee', '/^Continued (?:with amendments )?to |^Continued pursuant to .* to \d{4}/'],
             ['failed committee', '/Stricken from docket/'],
             ['failed subcommittee', '/Subcommittee recommends passing by indefinitely/'],
             ['failed subcommittee', '/Subcommittee recommends laying on the table/'],
@@ -56,6 +56,9 @@ final class StatusTranslation
             ['passed subcommittee', '/Subcommittee recommends reporting/'],
             ['incorporated', '/Incorporated/'],
             ['stricken', '/Stricken at (?:the )?request of (?:the )?patron/'],
+            // Taken off the floor's calendar, which ends a bill: of the 133 bills with this in
+            // sessions from 2006 to 2026, none did anything afterward.
+            ['stricken', '/^Stricken from (?:the )?(?:House|Senate) calendar/'],
             ['passed committee', "/^{$p}(?:Reported from|Discharged from|Rereferred from) /"],
             ['passed house', '/and passed House|^Agreed to by House|^Passed House/'],
             ['failed house', '/engrossment refused by House/'],
@@ -69,6 +72,8 @@ final class StatusTranslation
             // The chambers agreed to different conference reports, so neither passed the bill.
             ['failed', '/^Different conference reports? agreed to by each chamber/'],
             ['enacted', '/^Enacted/'],
+            // "Bill became law without Governor's signature, Chapter 828" (SB526, 2006).
+            ['enacted', '/^Bill became law\b/'],
             ['signed by governor', '/Approved by Governor/'],
             ['signed by governor', "/Governor's recommendation adopted/"],
             ['vetoed by governor', '/Vetoed by Governor/'],
@@ -185,13 +190,16 @@ final class StatusTranslation
     }
 
     /**
-     * Translate a session's untranslated history entries, and clear the translation of any
-     * committee failure that turns out to be a motion that failed (see isFailedMotion()). Then
-     * set each of the session's bills' status to that of its latest translated entry (see
-     * statusOf()).
+     * Translate a session's history entries, leaving untranslated any committee failure that
+     * turns out to be a motion that failed (see isFailedMotion()). Then set each of the session's
+     * bills' status to that of its latest translated entry (see statusOf()).
      *
-     * A failure is looked at again on every run, because the entry recording that the committee
-     * reported the bill may arrive after it.
+     * Every entry is translated again on every run, not only those without a translation: a
+     * failure, because the entry recording that the committee reported the bill may arrive after
+     * it, and the rest because the rules change. The importer that preceded these rules translated
+     * "Bill text as passed House and Senate" as "passed house", though it records no action and is
+     * sometimes reprinted months after a bill became law (SB200, 2006), and subcommittee
+     * assignments as "assigned to subcommittee", which isn't a status.
      *
      * @return int How many history entries' translations were changed.
      */
@@ -221,17 +229,11 @@ final class StatusTranslation
             $key = $row['bill_id'] . ' ' . $row['day'];
             $position[$key] = ($position[$key] ?? -1) + 1;
             $later = array_slice($days[$key], $position[$key] + 1);
-            if ($row['translation'] === null) {
-                $translation = self::translate((string) $row['status'], (string) $row['number']);
-                if ($translation === null || self::isFailedMotion((string) $row['status'], $later)) {
-                    continue;
-                }
-            } elseif (
-                $row['translation'] === 'failed committee'
-                && self::isFailedMotion((string) $row['status'], $later)
-            ) {
+            $translation = self::translate((string) $row['status'], (string) $row['number']);
+            if ($translation !== null && self::isFailedMotion((string) $row['status'], $later)) {
                 $translation = null;
-            } else {
+            }
+            if ($translation === $row['translation']) {
                 continue;
             }
             $update->bindValue(':translation', $translation, $translation === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
@@ -312,11 +314,13 @@ final class StatusTranslation
      * dated after its committee's action on it, so it doesn't count when a committee acted on the
      * bill that day: HB79 (2026) was "Continued to 2027 in General Laws" at 12:30 p.m., and
      * "Subcommittee recommends continuing to 2027" at 1:30 p.m. And LIS assigns some bills to a
-     * subcommittee after a committee has failed them, sometimes months after, so an assignment
-     * doesn't count when the bill had already failed committee (or been stricken): SB521 (2026)
-     * was "Continued to 2027 in Agriculture, Conservation and Natural Resources" at midnight, and
-     * "Assigned HACNR sub: Water Usage" at 4:30 p.m.; SB1000 (2019) was "Left in Appropriations"
-     * in February, and assigned to one of its subcommittees in May.
+     * subcommittee after a committee has failed them, or after they've passed or failed outright,
+     * sometimes years after, so an assignment doesn't count when the bill had already left
+     * committee for good: SB521 (2026) was "Continued to 2027 in Agriculture, Conservation and
+     * Natural Resources" at midnight, and "Assigned HACNR sub: Water Usage" at 4:30 p.m.; SB1000
+     * (2019) was "Left in Appropriations" in February, and assigned to one of its subcommittees in
+     * May; HB1779 (2019) was approved by the governor in February 2019, and assigned to a
+     * subcommittee in April 2022.
      *
      * And a chapter assignment doesn't count for a bill that was signed by the governor, which
      * says more.
@@ -350,7 +354,8 @@ final class StatusTranslation
 
     /**
      * Whether a subcommittee's entry is out of date (see statusOf()): a recommendation on a day
-     * when a committee acted on the bill, or an assignment after the bill failed committee.
+     * when a committee acted on the bill, or an assignment after the bill failed committee, was
+     * incorporated, or passed or failed outright.
      *
      * @param array<int, array{day: string, status: string, translation: ?string}> $history
      */
@@ -360,7 +365,7 @@ final class StatusTranslation
         if ($entry['translation'] === 'in subcommittee') {
             return in_array(
                 self::statusOf(array_slice($history, 0, $i)),
-                ['failed committee', 'stricken'],
+                [...self::FAILED, ...self::PASSED, 'incorporated', 'passed'],
                 true
             );
         }

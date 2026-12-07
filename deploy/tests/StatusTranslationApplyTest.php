@@ -199,6 +199,38 @@ class StatusTranslationApplyTest extends TestCase
     }
 
     /**
+     * HB1779 (2019), approved by the governor, and assigned to a subcommittee three years later.
+     */
+    public function testASubcommitteeAssignmentAfterEnactmentDoesNotCount(): void
+    {
+        $this->entry('2019-02-27 00:00:00', 'Approved by Governor-Chapter 152 (effective 7/1/19)');
+        $this->entry('2022-04-20 00:00:00', 'Assigned ACNR sub: Subcommittee #1');
+
+        StatusTranslation::apply($this->dbh, self::SESSION_ID);
+
+        $this->assertSame('signed by governor', $this->billStatus());
+    }
+
+    /**
+     * The importer before StatusTranslation translated "Bill text as passed Senate and House",
+     * which was sometimes reprinted after a bill became law, as "passed senate" (SB200, 2006).
+     */
+    public function testAStoredTranslationThatTheRulesDisagreeWithIsReplaced(): void
+    {
+        $this->entry('2006-04-19 00:00:00', 'Enacted, Chapter 898 (effective 7/1/06)');
+        $reprint = $this->entry('2006-05-11 00:00:00', 'Bill text as passed Senate and House reprinted (SB200ER2)');
+        $assigned = $this->entry('2006-01-20 00:00:00', 'Assigned Courts sub: Criminal Law');
+        $this->dbh->exec("UPDATE bills_status SET translation = 'passed senate' WHERE id = " . $reprint);
+        $this->dbh->exec("UPDATE bills_status SET translation = 'assigned to subcommittee' WHERE id = " . $assigned);
+
+        StatusTranslation::apply($this->dbh, self::SESSION_ID);
+
+        $this->assertNull($this->translation($reprint));
+        $this->assertSame('in subcommittee', $this->translation($assigned));
+        $this->assertSame('enacted', $this->billStatus());
+    }
+
+    /**
      * HB919 (2026), rereferred on the floor, then continued under House Rule 22.
      */
     public function testARereferralDoesNotOutrankTheCommitteesFailure(): void
