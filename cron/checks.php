@@ -5,7 +5,7 @@
  *
  * Run a few integrity checks on the site and its data
  *
- * @usage   Must be invoked from within update.php.
+ * @usage   php cron/run.php checks
  */
 
 if (IN_SESSION == true) {

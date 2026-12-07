@@ -7,7 +7,7 @@
  * Bill2::getid() looks them up ("bill-2027-hb1"). The year is in the key because bill numbers
  * repeat every session.
  *
- * @usage   Must be invoked from within update.php.
+ * @usage   php cron/run.php cache
  */
 
 /*

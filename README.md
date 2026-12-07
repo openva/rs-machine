@@ -46,8 +46,8 @@ put back as they were when it finishes, so the current session's next run isn't 
 has no copy of a file for that session, the task stops rather than reading the current session's
 copy. (LIS publishes no `FiscalImpactStatements.csv` for some special sessions, for example.)
 
-This replaces `cron/update.php`, which is still present but no longer scheduled. Its `php
-cron/update.php <type>` invocations map to `php cron/run.php <type>`.
+This replaced `cron/update.php`, which was removed in December 2026. Its `php cron/update.php
+<type>` invocations map to `php cron/run.php <type>`.
 
 ## JSONL Bill Exports
 Nightly JSONL exports are written to `downloads/bills-YYYY.jsonl` using the public Richmond Sunlight API.

@@ -1,5 +1,16 @@
 <?php
 
+/*
+ * Make the committees table match LIS's list of the current session's committees and
+ * subcommittees (the Committee API): add those we lack, update those we have, and end those LIS
+ * no longer lists.
+ *
+ * Nothing runs it on a schedule. Run it by hand at the start of each session, before
+ * committee_members, and whenever committee_members logs that a committee isn't in LIS's list.
+ *
+ * Usage: php utilities/committees.php
+ */
+
 include_once(__DIR__ . '/../includes/settings.inc.php');
 include_once(__DIR__ . '/../includes/functions.inc.php');
 include_once(__DIR__ . '/../includes/vendor/autoload.php');

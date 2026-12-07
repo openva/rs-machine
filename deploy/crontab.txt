@@ -41,9 +41,6 @@
 # Start the video processor EC2 instance if there's work pending.
 0 12,18,22 * * * /usr/bin/php rs-machine/cron/start_video_processor.php
 
-# Update the website mirrors.
-#36 03,15 * * * /usr/bin/php rs-machine/cron/mirror.php
-
 # ---- Shell and third-party tooling -------------------------------------------------------------
 # Not PHP, so outside the runner's scope entirely.
 
@@ -67,9 +64,6 @@
 
 # Store exports on S3.
 5 * * * * /usr/bin/flock -n -E 0 /run/lock/rs-s3-sync.lock aws s3 sync rs-machine/downloads s3://downloads.richmondsunlight.com --grants read=uri=http://acs.amazonaws.com/groups/global/AllUsers --storage-class REDUCED_REDUNDANCY >/dev/null 2>&1
-
-# Store mirrored sites on S3.
-30 3 * * sun rs-machine/cron/mirror_to_s3.sh >/dev/null 2>&1
 
 # ---- Notes on what changed ---------------------------------------------------------------------
 #

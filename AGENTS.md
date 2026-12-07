@@ -126,8 +126,7 @@ docker exec rs_machine php cron/run.php --due
 An unknown task name exits 1 with the list of valid names, so a typo fails immediately rather than
 silently doing nothing.
 
-**Note:** `cron/update.php` is the previous entry point. It still works and is unchanged, but
-nothing schedules it — `deploy/crontab.txt` invokes `run.php --due` instead. Its
+**Note:** `cron/update.php`, the previous entry point, was removed in December 2026. Its
 `php cron/update.php <type>` invocations map directly to `php cron/run.php <type>`.
 
 ## Architecture Overview
@@ -143,7 +142,7 @@ The heart of this codebase is a collection of **29 PHP scripts** in `cron/` that
 - Sync data to S3 for public downloads
 
 The 29 cron scripts are:
-- Task runner: [run.php](cron/run.php) + [tasks.php](cron/tasks.php) (superseding [update.php](cron/update.php))
+- Task runner: [run.php](cron/run.php) + [tasks.php](cron/tasks.php) (superseding update.php, since removed)
 - Bill processing: [bills.php](cron/bills.php), [history.php](cron/history.php), [summaries.php](cron/summaries.php), [full_text.php](cron/full_text.php)
 - Legislative activity: [vote.php](cron/vote.php), [meetings.php](cron/meetings.php), [dockets.php](cron/dockets.php), [minutes.php](cron/minutes.php)
 - Legislator data: [legislators.php](cron/legislators.php), [committee_members.php](cron/committee_members.php), [representatives_table.php](cron/representatives_table.php)
@@ -152,7 +151,7 @@ The 29 cron scripts are:
 - Analysis: [partisanship.php](cron/partisanship.php)
 - Data maintenance: [cleanup.php](cron/cleanup.php), [cache.php](cron/cache.php), [export.php](cron/export.php), [checks.php](cron/checks.php)
 - Media: [download_pdfs.php](cron/download_pdfs.php), and [start_video_processor.php](cron/start_video_processor.php), which starts rs-video-processor's EC2 instance when there's new House or Senate video
-- Utilities: [update_places.php](cron/update_places.php), [update_contributions.php](cron/update_contributions.php), [search_index.php](cron/search_index.php)
+- Utilities: [update_places.php](cron/update_places.php)
 - Photosynthesis: [tasks/photosynthesis.php](cron/tasks/photosynthesis.php) (fills smart portfolios), [tasks/portfolio_email.php](cron/tasks/portfolio_email.php) (each morning's email to users about their portfolios' bills; `PORTFOLIO_EMAIL` decides whether it sends, or only logs what it would send)
 
 **2. Task Runner ([cron/run.php](cron/run.php) + [cron/tasks.php](cron/tasks.php))**
@@ -194,9 +193,9 @@ current set rather than relying on a list here. As of writing there are 25, of w
   this form and need no changes to work. A file-scope `return false;` is reported as a failure, so
   a legacy file with nothing to do should `return \RsMachine\TaskResult::skipped('why');` instead.
 
-**3. Previous Orchestrator ([cron/update.php](cron/update.php))**
+**3. Previous Orchestrator (`cron/update.php`)**
 
-Superseded by the runner, but still present and still functional. Nothing schedules it.
+Superseded by the runner, and removed in December 2026.
 
 It dispatched via a chain of `if ($type == 'all' || $type == 'foo')` statements, each doing
 `require 'foo.php'`. Two problems motivated the replacement:
@@ -611,10 +610,10 @@ Most of the legacy code in `cron/` still uses `include`/`require` rather than na
 
 ### Code Age and Style
 Some code dates back to 2005-2008 and predates modern PHP practices. The codebase intentionally uses:
-- **Mix of mysqli and PDO**: `$GLOBALS['db']` for mysqli, `$dbh` for PDO (both initialized by the entry point — [cron/run.php](cron/run.php), or [cron/update.php](cron/update.php) for the legacy path)
+- **Mix of mysqli and PDO**: `$GLOBALS['db']` for mysqli, `$dbh` for PDO (both initialized by the entry point, [cron/run.php](cron/run.php))
 - **Global variables**: `$GLOBALS['db']`, `$GLOBALS['banned_words']`
 - **Procedural code alongside classes**: Most cron scripts are procedural, shared code uses classes
-- **`error_reporting(E_ERROR)`** in [cron/update.php](cron/update.php#L22) - suppresses warnings. Note that [cron/run.php](cron/run.php) deliberately uses `E_ALL` instead; expect new warnings to surface when running tasks through the runner, since they were previously hidden rather than absent.
+- **Warnings that were long hidden**: the old `cron/update.php` set `error_reporting(E_ERROR)`; [cron/run.php](cron/run.php) deliberately uses `E_ALL`, so tasks may surface warnings that were previously hidden rather than absent.
 - **No namespaces in legacy code**: cron scripts use `include`/`require`, not autoloading. New code in `src/` is namespaced under `RsMachine\` and autoloaded.
 - **Direct database access**: No ORM, raw SQL with string concatenation and escaping
 

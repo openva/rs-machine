@@ -38,7 +38,7 @@ final class BillsJsonlExportTest extends TestCase
         ];
 
         $command = escapeshellarg(PHP_BINARY) . ' '
-            . escapeshellarg('cron/update.php') . ' export';
+            . escapeshellarg('cron/run.php') . ' export';
 
         $descriptor_spec = [
             1 => ['pipe', 'w'],

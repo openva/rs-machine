@@ -20,8 +20,8 @@ declare(strict_types=1);
  * office after people and terms were created, so the website showed some bills' chief patrons as
  * other legislators. Rows with such an ID are given their person's ID first.
  *
- * When invoked via cron/update.php, the surrounding framework will already have loaded the
- * necessary includes and configured logging. The fallbacks below allow the script to be executed
+ * When run by cron/run.php, the runner will already have loaded the necessary includes and
+ * configured logging. The fallbacks below allow the script to be executed
  * directly from the CLI for one-off migrations.
  */
 
