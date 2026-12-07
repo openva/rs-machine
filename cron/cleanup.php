@@ -31,7 +31,7 @@ $query = static function (string $sql) use ($log, &$failed_statements) {
             $db = false;
         }
         if ($db instanceof mysqli) {
-            mysqli_query($db, 'SET NAMES "utf8"');
+            mysqli_query($db, 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');
             $GLOBALS['db'] = $db;
             $log->put('Cleanup reconnected to the database via mysqli.', 3);
             $result = mysqli_query($db, $sql);
