@@ -157,6 +157,48 @@ class StatusTranslationApplyTest extends TestCase
     }
 
     /**
+     * HB79 (2026): the subcommittee's recommendation is dated after the committee's action.
+     */
+    public function testASubcommitteeDoesNotOutrankItsCommittee(): void
+    {
+        $this->entry('2026-01-23 00:00:00', 'Assigned HGL sub: Housing/Consumer Protection');
+        $this->entry('2026-02-12 12:30:00', 'Continued to 2027 in General Laws (Voice Vote)');
+        $this->entry('2026-02-12 13:30:00', 'Subcommittee recommends continuing to 2027 (Voice Vote)');
+
+        StatusTranslation::apply($this->dbh, self::SESSION_ID);
+
+        $this->assertSame('failed committee', $this->billStatus());
+    }
+
+    /**
+     * HB1372 (2026): reported, then assigned to a subcommittee of the committee it was referred to.
+     */
+    public function testASubcommitteeAssignmentAfterAReportCounts(): void
+    {
+        $this->entry('2026-02-12 12:30:00', 'Reported from Labor and Commerce with substitute and referred to Appropriations (13-Y 7-N)');
+        $this->entry('2026-02-12 13:00:00', 'Subcommittee recommends reporting with substitute and referring to Appropriations (5-Y 2-N)');
+        $this->entry('2026-02-13 00:00:00', 'Assigned HAPP sub: Commerce Agriculture & Natural Resources');
+
+        StatusTranslation::apply($this->dbh, self::SESSION_ID);
+
+        $this->assertSame('in subcommittee', $this->billStatus());
+    }
+
+    /**
+     * SB521 (2026) and SB1000 (2019): assigned to a subcommittee after a committee failed them.
+     */
+    public function testASubcommitteeAssignmentAfterAFailureDoesNotCount(): void
+    {
+        $this->entry('2026-02-03 00:00:00', 'Continued to 2027 in Agriculture, Conservation and Natural Resources (12-Y 2-N)');
+        $this->entry('2026-02-03 16:30:00', 'Assigned HACNR sub: Water Usage');
+        $this->entry('2026-05-29 00:00:00', 'Assigned App. sub: Health & Human Resources');
+
+        StatusTranslation::apply($this->dbh, self::SESSION_ID);
+
+        $this->assertSame('failed committee', $this->billStatus());
+    }
+
+    /**
      * HB919 (2026), rereferred on the floor, then continued under House Rule 22.
      */
     public function testARereferralDoesNotOutrankTheCommitteesFailure(): void
@@ -223,6 +265,34 @@ class StatusTranslationApplyTest extends TestCase
         StatusTranslation::apply($this->dbh, self::SESSION_ID);
 
         $this->assertSame('failed', $this->billStatus());
+    }
+
+    public function testOutcomesFollowStatuses(): void
+    {
+        $this->entry('2026-02-03 00:00:00', 'Continued to 2027 in Agriculture, Conservation and Natural Resources (12-Y 2-N)');
+        StatusTranslation::apply($this->dbh, self::SESSION_ID);
+
+        $this->assertSame(1, StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID));
+        $this->assertSame('failed', $this->outcome());
+        $this->assertSame(0, StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID));
+    }
+
+    public function testAFailedOutcomeIsClearedOnlyIfAsked(): void
+    {
+        $this->dbh->exec('UPDATE bills SET status = "in committee", outcome = "failed" WHERE id = ' . $this->bill);
+
+        StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID, false);
+        $this->assertSame('failed', $this->outcome());
+
+        StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID);
+        $this->assertNull($this->outcome());
+    }
+
+    private function outcome(): ?string
+    {
+        $outcome = $this->dbh->query('SELECT outcome FROM bills WHERE id = ' . $this->bill)->fetchColumn();
+
+        return $outcome === null ? null : (string) $outcome;
     }
 
     private function entry(string $date, string $status): int

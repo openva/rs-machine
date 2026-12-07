@@ -73,6 +73,15 @@ class StatusHistoryDuplicatesTest extends TestCase
             StatusHistoryDuplicates::key(" Governor's Action Deadline", '2025-04-02 00:00:00'),
             StatusHistoryDuplicates::key("Governor's Action Deadline", '2025-04-02 00:00:00')
         );
+        $this->assertSame(
+            StatusHistoryDuplicates::key('G Approved by Governor-Chapter 676 (effective 7/1/16)', '2016-04-01 00:00:00'),
+            StatusHistoryDuplicates::key('Approved by Governor-Chapter 676 (effective 7/1/16)', '2016-04-01 00:00:00')
+        );
+        $this->assertSame(
+            StatusHistoryDuplicates::key('C Amended by conference committee', '2016-03-09 00:00:00'),
+            StatusHistoryDuplicates::key('Amended by conference committee', '2016-03-09 00:00:00')
+        );
+        $this->assertSame('Committee|2016-01-06', StatusHistoryDuplicates::key('Committee', '2016-01-06 00:00:00'));
         $this->assertNotSame(
             StatusHistoryDuplicates::key('Passed Senate (40-Y 0-N)', '2025-01-28 00:00:00'),
             StatusHistoryDuplicates::key('Passed Senate (40-Y 0-N)', '2025-01-29 00:00:00')

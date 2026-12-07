@@ -55,13 +55,16 @@ final class StatusTranslation
             ['failed subcommittee', '/Subcommittee recommends continuing/'],
             ['passed subcommittee', '/Subcommittee recommends reporting/'],
             ['incorporated', '/Incorporated/'],
-            ['stricken', '/Stricken at request of patron/'],
+            ['stricken', '/Stricken at (?:the )?request of (?:the )?patron/'],
             ['passed committee', "/^{$p}(?:Reported from|Discharged from|Rereferred from) /"],
             ['passed house', '/and passed House|^Agreed to by House|^Passed House/'],
             ['failed house', '/engrossment refused by House/'],
             ['failed house', '/failed to pass in House$|defeated by House/'],
             ['passed senate', '/and passed Senate|^Agreed to by Senate|^Passed Senate/'],
             ['failed senate', '/^Failed to pass in Senate$|defeated by Senate/'],
+            // A resolution taken up and rejected the day it was presented (HR188, 2016).
+            ['failed house', '/^Rejected by House/'],
+            ['failed senate', '/^Rejected by Senate/'],
             ['failed', '/^Failed to pass(?: from conference)?$|^Conference report rejected by /'],
             // The chambers agreed to different conference reports, so neither passed the bill.
             ['failed', '/^Different conference reports? agreed to by each chamber/'],
@@ -259,6 +262,41 @@ final class StatusTranslation
         return $changed;
     }
 
+    /** Statuses that mean a bill failed, and that it passed, for bills.outcome. */
+    private const FAILED = ['failed committee', 'failed', 'failed house', 'failed senate', 'vetoed by governor', 'stricken'];
+    private const PASSED = ['signed by governor', 'enacted'];
+
+    /**
+     * Set the outcome (bills.outcome, "passed" or "failed") of each of a session's bills whose
+     * status says it passed or failed, and, if $clear, clear a "failed" outcome where the status
+     * no longer says so (after a committee failure turns out to have been a failed motion, say).
+     *
+     * Past sessions shouldn't be cleared: a bill still in committee when a session ended failed,
+     * and many such bills' outcomes say so, though their statuses don't.
+     *
+     * @return int How many bills' outcomes were changed.
+     */
+    public static function setOutcomes(PDO $dbh, int $session_id, bool $clear = true): int
+    {
+        $failed = "'" . implode("', '", self::FAILED) . "'";
+        $passed = "'" . implode("', '", self::PASSED) . "'";
+        $updates = [
+            'outcome = "failed" WHERE status IN (' . $failed . ') AND (outcome IS NULL OR outcome = "passed")',
+            'outcome = "passed" WHERE status IN (' . $passed . ') AND (outcome IS NULL OR outcome = "failed")',
+        ];
+        if ($clear) {
+            $updates[] = 'outcome = NULL WHERE outcome = "failed" AND status NOT IN (' . $failed . ', ' . $passed . ')';
+        }
+        $changed = 0;
+        foreach ($updates as $update) {
+            $stmt = $dbh->prepare('UPDATE bills SET ' . $update . ' AND session_id = :session_id');
+            $stmt->execute([':session_id' => $session_id]);
+            $changed += $stmt->rowCount();
+        }
+
+        return $changed;
+    }
+
     /**
      * A bill's status: the translation of its latest translated history entry, with two
      * exceptions.
@@ -269,6 +307,16 @@ final class StatusTranslation
      * Appropriations" at midnight. So a referral to a committee doesn't count when the same
      * committee failed the bill that day. (Only a failure: a committee can report a bill that the
      * chamber rerefers to it.)
+     *
+     * A subcommittee's entries are often out of order too. A subcommittee's recommendation is
+     * dated after its committee's action on it, so it doesn't count when a committee acted on the
+     * bill that day: HB79 (2026) was "Continued to 2027 in General Laws" at 12:30 p.m., and
+     * "Subcommittee recommends continuing to 2027" at 1:30 p.m. And LIS assigns some bills to a
+     * subcommittee after a committee has failed them, sometimes months after, so an assignment
+     * doesn't count when the bill had already failed committee (or been stricken): SB521 (2026)
+     * was "Continued to 2027 in Agriculture, Conservation and Natural Resources" at midnight, and
+     * "Assigned HACNR sub: Water Usage" at 4:30 p.m.; SB1000 (2019) was "Left in Appropriations"
+     * in February, and assigned to one of its subcommittees in May.
      *
      * And a chapter assignment doesn't count for a bill that was signed by the governor, which
      * says more.
@@ -287,6 +335,9 @@ final class StatusTranslation
             if ($signed && preg_match('/^Assigned Chapter/i', trim((string) $entry['status'])) === 1) {
                 continue;
             }
+            if (self::subcommitteeOvertaken($history, $i)) {
+                continue;
+            }
             $referred = self::referredTo((string) $entry['status']);
             if ($referred !== null && self::failedSameDay($history, $entry['day'], $referred)) {
                 continue;
@@ -295,6 +346,37 @@ final class StatusTranslation
         }
 
         return null;
+    }
+
+    /**
+     * Whether a subcommittee's entry is out of date (see statusOf()): a recommendation on a day
+     * when a committee acted on the bill, or an assignment after the bill failed committee.
+     *
+     * @param array<int, array{day: string, status: string, translation: ?string}> $history
+     */
+    private static function subcommitteeOvertaken(array $history, int $i): bool
+    {
+        $entry = $history[$i];
+        if ($entry['translation'] === 'in subcommittee') {
+            return in_array(
+                self::statusOf(array_slice($history, 0, $i)),
+                ['failed committee', 'stricken'],
+                true
+            );
+        }
+        if (!in_array($entry['translation'], ['passed subcommittee', 'failed subcommittee'], true)) {
+            return false;
+        }
+        foreach ($history as $other) {
+            if (
+                $other['day'] === $entry['day']
+                && in_array($other['translation'], ['passed committee', 'failed committee'], true)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

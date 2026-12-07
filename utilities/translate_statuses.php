@@ -1,13 +1,15 @@
 <?php
 
 /*
- * Translate the bill history of past sessions into statuses, and update their bills' statuses.
+ * Translate the bill history of past sessions into statuses, and update their bills' statuses and
+ * outcomes, clearing their cached records.
  *
  * cleanup.php does this hourly, but only for the current session, so a session whose history was
  * imported under older translation rules keeps the statuses those rules gave it. This brings it up
  * to date with RsMachine\StatusTranslation. Only untranslated history entries are translated,
  * apart from committee failures that were motions that failed, whose translations are cleared, so
- * it's safe to rerun.
+ * it's safe to rerun. Outcomes are set where a status says a bill passed or failed, but not cleared
+ * (see StatusTranslation::setOutcomes()).
  *
  * Usage: php utilities/translate_statuses.php <session ID> [<session ID> ...]
  */
@@ -33,7 +35,18 @@ if (!$dbh instanceof PDO) {
 }
 $dbh->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
+$mc = null;
+if (class_exists('Memcached') && defined('MEMCACHED_SERVER') && MEMCACHED_SERVER !== '') {
+    $mc = new Memcached();
+    $mc->addServer(MEMCACHED_SERVER, defined('MEMCACHED_PORT') ? MEMCACHED_PORT : 11211);
+}
+
 foreach ($session_ids as $session_id) {
+    $before = \RsMachine\BillCache::fingerprints($dbh, $session_id);
     $translated = \RsMachine\StatusTranslation::apply($dbh, $session_id);
-    echo 'Session ' . $session_id . ': changed the translations of ' . $translated . " history entries.\n";
+    $outcomes = \RsMachine\StatusTranslation::setOutcomes($dbh, $session_id, false);
+    $changed = \RsMachine\BillCache::changed($before, \RsMachine\BillCache::fingerprints($dbh, $session_id));
+    \RsMachine\BillCache::forget($mc, $changed);
+    echo 'Session ' . $session_id . ': changed the translations of ' . $translated . ' history entries, '
+        . 'the outcomes of ' . $outcomes . ' bills, and ' . count($changed) . " bills in all.\n";
 }

@@ -127,34 +127,7 @@ $result = $query($sql);
 # Every bill has a passed/failed flag, used for sweeping DB queries where we only want bills that
 # have passed (or, I suppose, that have failed).
 ###
-$sql = 'UPDATE bills
-		SET outcome="failed"
-		WHERE (status="failed committee" OR status="failed" OR status="failed house"
-			OR status="failed senate" OR status="vetoed by governor" OR status="stricken")
-		AND (outcome IS NULL OR outcome="passed") AND session_id=' . $session_id;
-$query($sql);
-
-$sql = 'UPDATE bills
-		SET outcome="passed"
-		WHERE (status="signed by governor" OR status="enacted") AND
-        (outcome IS NULL OR outcome="failed") AND
-        session_id=' . $session_id;
-$query($sql);
-
-$sql = 'UPDATE bills
-		SET outcome = NULL
-		WHERE
-            outcome="failed" AND
-            status != "failed committee" AND
-            status != "failed" AND
-		    status != "failed house" AND
-            status != "failed senate" AND
-            status != "vetoed by governor" AND
-            status != "stricken" AND
-            status != "signed by governor" AND
-            status != "enacted" AND
-            session_id=' . $session_id;
-$query($sql);
+\RsMachine\StatusTranslation::setOutcomes($dbh, (int) $session_id);
 
 // Mark bills as failed if their status is still "introduced" after the session is over. This acts
 // on the session before the one being run, so it's skipped when running against another session

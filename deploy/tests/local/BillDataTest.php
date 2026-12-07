@@ -18,7 +18,9 @@ class BillDataTest extends LocalTestCase
     public function testBillsInFinishedSessionsHaveAFinalStatus(): void
     {
         $unfinished = [];
-        foreach (self::rows('SELECT id, year, date_ended FROM sessions WHERE suffix IS NULL') as $session) {
+        // Regular sessions: LIS's session IDs end in 1 ("161"), but ours have a suffix of 1 in some
+        // years (2008-2015) and none in others.
+        foreach (self::rows('SELECT id, year, date_ended FROM sessions WHERE lis_id LIKE "__1"') as $session) {
             $phase = SessionPhase::determine($session['date_ended'], new DateTimeImmutable('today'));
             if ($phase->phase !== SessionPhase::FINAL) {
                 continue;
@@ -40,7 +42,7 @@ class BillDataTest extends LocalTestCase
                 WHERE
                     bills.session_id = :session_id AND
                     LEFT(bills.number, 2) IN ("hb", "sb") AND
-                    bills.status IN ("introduced", "in committee", "passed subcommittee",
+                    bills.status IN ("introduced", "in committee", "in subcommittee", "passed subcommittee",
                         "passed committee", "passed house", "passed senate", "passed")
                 ORDER BY bills.number',
                 [':year' => $session['year'], ':session_id' => $session['id']]
