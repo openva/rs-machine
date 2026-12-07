@@ -31,3 +31,14 @@ sudo update-alternatives --set php /usr/bin/php8.4
 # Install necessary packages.
 sudo apt-get install -y composer zip ruby awscli npm expect poppler-utils mariadb-client
 sudo npm i -g csvtojson
+
+# Install AWS CLI v2, which Ubuntu 24.04 doesn't package, from AWS, or update it if it's installed.
+# It goes in /usr/local/bin/aws, where the crontab finds it.
+aws_tmp="$(mktemp -d)"
+if curl -sSLo "${aws_tmp}/awscliv2.zip" "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" \
+    && unzip -q "${aws_tmp}/awscliv2.zip" -d "${aws_tmp}"; then
+    sudo "${aws_tmp}/aws/install" --update
+else
+    echo "Couldn't download AWS CLI v2; leaving whatever is installed." >&2
+fi
+rm -rf "${aws_tmp}"
