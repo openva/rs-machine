@@ -151,7 +151,7 @@ The 29 cron scripts are:
 - Fiscal data: [fiscal_impact.php](cron/fiscal_impact.php), [summarize_fis.php](cron/summarize_fis.php)
 - Analysis: [partisanship.php](cron/partisanship.php)
 - Data maintenance: [cleanup.php](cron/cleanup.php), [cache.php](cron/cache.php), [export.php](cron/export.php), [checks.php](cron/checks.php)
-- Media downloads: [download_pdfs.php](cron/download_pdfs.php), [poll_house_video.php](cron/poll_house_video.php), [poll_senate_video.php](cron/poll_senate_video.php)
+- Media: [download_pdfs.php](cron/download_pdfs.php), and [start_video_processor.php](cron/start_video_processor.php), which starts rs-video-processor's EC2 instance when there's new House or Senate video
 - Utilities: [update_places.php](cron/update_places.php), [update_contributions.php](cron/update_contributions.php), [search_index.php](cron/search_index.php)
 - Photosynthesis: [tasks/photosynthesis.php](cron/tasks/photosynthesis.php) (fills smart portfolios), [tasks/portfolio_email.php](cron/tasks/portfolio_email.php) (each morning's email to users about their portfolios' bills; `PORTFOLIO_EMAIL` decides whether it sends, or only logs what it would send)
 
