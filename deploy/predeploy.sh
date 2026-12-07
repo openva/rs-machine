@@ -28,8 +28,10 @@ sudo apt-get install -y php8.4-cli php8.4-curl php8.4-gd php8.4-mysql php8.4-mbs
     php8.4-zip php8.4-memcached
 sudo update-alternatives --set php /usr/bin/php8.4
 
-# Install necessary packages.
-sudo apt-get install -y composer zip ruby awscli npm expect poppler-utils mariadb-client
+# Install necessary packages. Every one of them must exist in Ubuntu 24.04's repositories: if any
+# doesn't, apt installs none of them. (Until December 2026, this list included awscli, which 24.04
+# doesn't have, so this line installed nothing.) npm is only for csvtojson.
+sudo apt-get install -y composer zip unzip npm poppler-utils mariadb-client
 sudo npm i -g csvtojson
 
 # Install AWS CLI v2, which Ubuntu 24.04 doesn't package, from AWS, or update it if it's installed.
