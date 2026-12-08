@@ -83,7 +83,7 @@ jobs:
           retention-days: 1
 
   deploy:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     needs: [build, test] # Don't deploy unless both build and tests succeed
     # Only deploy from main. Without this, a pull_request event would attempt a production
     # deploy, and secrets would be requested for a build of untrusted code.
