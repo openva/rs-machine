@@ -90,6 +90,8 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
+      # To get short-lived AWS credentials from GitHub's OIDC provider.
+      id-token: write
     steps:
       - name: Get the built code
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -126,15 +128,17 @@ jobs:
           AWS_SES_SMTP_USERNAME: ${{ secrets.AWS_SES_SMTP_USERNAME }}
           AWS_SES_SMTP_PASSWORD: ${{ secrets.AWS_SES_SMTP_PASSWORD }}
         run: |
-          chmod +x deploy/config_variables.sh deploy/aws_credentials.sh deploy/sftp_credentials.sh
+          chmod +x deploy/config_variables.sh deploy/sftp_credentials.sh
           ./deploy/config_variables.sh
-          ./deploy/aws_credentials.sh
           ./deploy/sftp_credentials.sh
+      # Short-lived credentials for the IAM role rs-machine-github-actions (its ARN is the
+      # repository variable AWS_ROLE_ARN), which may only upload the bundle and deploy it, and read
+      # the local test data. AWS_ACCESS_KEY and AWS_SECRET_KEY, above, are only written into the
+      # server's settings, for cron/start_video_processor.php.
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_KEY }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
       - name: Deploy via CodeDeploy
         run: |
