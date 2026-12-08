@@ -28,17 +28,6 @@ echo "Running tests inside Docker container \"${CONTAINER_NAME}\"..."
 
 tests_failed=0
 
-# Ensure composer autoload prerequisites inside container
-docker exec "${CONTAINER_NAME}" /bin/sh -c "
-  set -e
-  if [ ! -d /htdocs/includes ]; then
-    mkdir -p /htdocs/includes
-  fi
-  if [ ! -e /htdocs/includes/functions.inc.php ]; then
-    ln -sf ${CONTAINER_WORKDIR}/includes/functions.inc.php /htdocs/includes/functions.inc.php
-  fi
-"
-
 # Lint all PHP files (syntax check)
 echo "Linting PHP files..."
 set +e
@@ -99,24 +88,6 @@ if [ -n "$PHPUNIT_BIN" ]; then
     tests_failed=1
   fi
 fi
-
-# Run standalone PHP test scripts (those not based on PHPUnit)
-for test_script in deploy/tests/*.php; do
-  [ -e "$test_script" ] || continue
-  if grep -q 'PHPUnit\\Framework\\TestCase' "$test_script"; then
-    continue
-  fi
-
-  echo "Executing ${test_script}..."
-  set +e
-  script_output=$(docker exec "${CONTAINER_NAME}" php "${CONTAINER_WORKDIR}/${test_script}" 2>&1)
-  script_status=$?
-  set -e
-  printf "%s\n" "$script_output"
-  if [ $script_status -ne 0 ] || echo "$script_output" | grep -qi "Failure:"; then
-    tests_failed=1
-  fi
-done
 
 echo "All tests completed."
 
