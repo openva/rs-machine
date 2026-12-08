@@ -2,32 +2,26 @@
 
 declare(strict_types=1);
 
+/*
+ * Rector: automated upgrades to the PHP that everything runs (8.4). Nothing runs it automatically,
+ * and it isn't part of the tests. See what it would change, then apply it to the files you choose:
+ *
+ *   docker exec rs_machine includes/vendor/bin/rector process --dry-run
+ *   docker exec rs_machine includes/vendor/bin/rector process src/SomeClass.php
+ *
+ * includes/ isn't ours (it's richmondsunlight.com's), so it's never processed.
+ */
+
 use Rector\Config\RectorConfig;
-use Rector\Core\ValueObject\PhpVersion;
-use Rector\Set\ValueObject\LevelSetList;
 
-return static function (RectorConfig $rectorConfig): void {
-    // 1) Define which directories Rector should process:
-    $rectorConfig->paths([
+return RectorConfig::configure()
+    ->withPaths([
+        __DIR__ . '/src',
         __DIR__ . '/cron',
+        __DIR__ . '/utilities',
         __DIR__ . '/deploy',
-    ]);
-
-    // 2) Target modern PHP language features up through PHP 8.3.
-    $rectorConfig->phpVersion(PhpVersion::PHP_83);
-    $rectorConfig->sets([
-        LevelSetList::UP_TO_PHP_83,
-    ]);
-
-    // 3) If you had specific rules previously (like AddVoidReturnTypeWhereNoReturnRector),
-    //    remove them or skip them because those rules add modern type hints:
-    $rectorConfig->skip([
-        // e.g. Rector\TypeDeclaration\Rector\ClassMethod\AddVoidReturnTypeWhereNoReturnRector::class,
-    ]);
-
-    // 4) (Optional) Add additional sets for code quality/cleanup if they don't
-    //    introduce modern syntax. For example:
-    // $rectorConfig->sets([
-    //     SetList::DEAD_CODE,  // But be careful that it doesn't introduce PHP 7+ array destructuring, etc.
-    // ]);
-};
+    ])
+    ->withSkip([
+        __DIR__ . '/deploy/tests/data',
+    ])
+    ->withPhpSets(php84: true);
