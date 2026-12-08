@@ -60,7 +60,8 @@
 0 3 * * * /usr/bin/zip -rj rs-machine/downloads/bills/$(date +\%Y) rs-machine/downloads/bills/$(date +\%Y)
 
 # Store exports on S3.
-5 * * * * /usr/bin/flock -n -E 0 /run/lock/rs-s3-sync.lock aws s3 sync rs-machine/downloads s3://downloads.richmondsunlight.com --grants read=uri=http://acs.amazonaws.com/groups/global/AllUsers --storage-class REDUCED_REDUNDANCY >/dev/null 2>&1
+# Objects get no ACL: the bucket's policy makes everything in it public.
+5 * * * * /usr/bin/flock -n -E 0 /run/lock/rs-s3-sync.lock aws s3 sync rs-machine/downloads s3://downloads.richmondsunlight.com >/dev/null 2>&1
 
 # ---- Notes on what changed ---------------------------------------------------------------------
 #

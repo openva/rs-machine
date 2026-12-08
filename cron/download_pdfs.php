@@ -147,7 +147,7 @@ foreach ($bills as $bill) {
             'Bucket' => $s3_bucket,
             'Key' => $key,
             'Body' => $binary,
-            'ACL' => 'public-read',
+            // No ACL: the bucket's policy makes everything in it public.
             'ContentType' => 'application/pdf',
             'CacheControl' => 'public, max-age=86400',
         ]);
