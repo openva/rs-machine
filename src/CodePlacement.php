@@ -160,8 +160,10 @@ final class CodePlacement
 
         // A section that starts a chapter or article (54.1-3300, before 54.1-3301 in chapter 33)
         // looks more like the section after it than the one before (54.1-3299, in chapter 32).
-        if ($after !== null && ($before === null
-            || self::shared($section, $after) > self::shared($section, $before))) {
+        if (
+            $after !== null && ($before === null
+            || self::shared($section, $after) > self::shared($section, $before))
+        ) {
             return $this->sections[$after];
         }
 

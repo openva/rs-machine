@@ -418,8 +418,10 @@ final class EarlierTerms
                 continue;
             }
             $last = $runs === [] ? null : $runs[count($runs) - 1];
-            if ($last !== null && $last['district_id'] === $district_id && $last['party'] === $session['party']
-                && $last['last_i'] === $session['i'] - 1) {
+            if (
+                $last !== null && $last['district_id'] === $district_id && $last['party'] === $session['party']
+                && $last['last_i'] === $session['i'] - 1
+            ) {
                 $runs[count($runs) - 1]['last_i'] = $session['i'];
                 $runs[count($runs) - 1]['sessions'][] = $session['start'];
             } else {
@@ -519,9 +521,11 @@ final class EarlierTerms
     public static function extension(array $piece, array $existing, int $number): ?array
     {
         foreach ($existing as $term) {
-            if ((int) preg_replace('/\D/', '', (string) ($term['lis_id'] ?? '')) !== $number
+            if (
+                (int) preg_replace('/\D/', '', (string) ($term['lis_id'] ?? '')) !== $number
                 || (int) ($term['district_id'] ?? 0) !== $piece['district_id']
-                || strtoupper((string) ($term['party'] ?? '')) !== $piece['party']) {
+                || strtoupper((string) ($term['party'] ?? '')) !== $piece['party']
+            ) {
                 continue;
             }
             $from = self::date($term['date_started'] ?? null);
@@ -570,16 +574,20 @@ final class EarlierTerms
                     continue;
                 }
                 // A term being added overlaps its beginning, before LIS says it began.
-                if ($began !== null && ($from === null || $began > $from)
+                if (
+                    $began !== null && ($from === null || $began > $from)
                     && $new['date_started'] < $began
-                    && ($new['date_ended'] === null || $from === null || $new['date_ended'] >= $from)) {
+                    && ($new['date_ended'] === null || $from === null || $new['date_ended'] >= $from)
+                ) {
                     $correct['date_started'] = ['term_id' => (int) $term['id'], 'person_id' => (int) $term['person_id'],
                         'field' => 'date_started', 'from' => $from, 'to' => $began];
                 }
                 // Or its end, after LIS says it ended.
-                if ($ended !== null && ($to === null || $ended < $to)
+                if (
+                    $ended !== null && ($to === null || $ended < $to)
                     && ($new['date_ended'] === null || $new['date_ended'] > $ended)
-                    && ($to === null || $new['date_started'] <= $to)) {
+                    && ($to === null || $new['date_started'] <= $to)
+                ) {
                     $correct['date_ended'] = ['term_id' => (int) $term['id'], 'person_id' => (int) $term['person_id'],
                         'field' => 'date_ended', 'from' => $to, 'to' => $ended];
                 }
@@ -645,9 +653,11 @@ final class EarlierTerms
     public static function districtId(array $districts, string $chamber, int $number, string $date): ?int
     {
         foreach ($districts as $district) {
-            if ($district['chamber'] === $chamber && (int) $district['number'] === $number
+            if (
+                $district['chamber'] === $chamber && (int) $district['number'] === $number
                 && (self::date($district['date_started'] ?? null) ?? '0001-01-01') <= $date
-                && (self::date($district['date_ended'] ?? null) === null || self::date($district['date_ended']) >= $date)) {
+                && (self::date($district['date_ended'] ?? null) === null || self::date($district['date_ended']) >= $date)
+            ) {
                 return (int) $district['id'];
             }
         }

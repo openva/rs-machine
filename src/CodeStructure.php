@@ -261,12 +261,18 @@ final class CodeStructure
                 $dbh->exec('DELETE FROM ' . $table);
             }
 
-            self::insert($dbh, 'code_structure',
+            self::insert(
+                $dbh,
+                'code_structure',
                 ['token', 'parent_token', 'label', 'identifier', 'name', 'depth', 'order_by'],
-                array_values($code['structure']));
-            self::insert($dbh, 'code_sections',
+                array_values($code['structure'])
+            );
+            self::insert(
+                $dbh,
+                'code_sections',
                 ['section_number', 'catch_line', 'structure_token', 'title_token', 'chapter_token'],
-                $code['sections']);
+                $code['sections']
+            );
             self::insert($dbh, 'code_references', ['section_number', 'cites'], $code['references']);
 
             $dbh->commit();

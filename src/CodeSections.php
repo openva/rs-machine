@@ -66,8 +66,13 @@ final class CodeSections
             $additions = preg_split('/\bby adding\b/i', $clause) ?: [];
             array_shift($additions);
             foreach ($additions as $addition) {
-                if (preg_match('/^\s*in ((?:(?:' . self::UNIT . ')\s+' . self::IDENTIFIER . '(?:\s+of\s+|(?=[\s,])))+)/i',
-                    $addition, $place) !== 1) {
+                if (
+                    preg_match(
+                        '/^\s*in ((?:(?:' . self::UNIT . ')\s+' . self::IDENTIFIER . '(?:\s+of\s+|(?=[\s,])))+)/i',
+                        $addition,
+                        $place
+                    ) !== 1
+                ) {
                     continue;
                 }
                 preg_match_all('/(' . self::UNIT . ')\s+(' . self::IDENTIFIER . ')/i', $place[1], $units, PREG_SET_ORDER);
