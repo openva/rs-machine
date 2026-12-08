@@ -56,6 +56,24 @@ elif echo "$lint_output" | grep -q "Errors parsing"; then
   tests_failed=1
 fi
 
+# Check coding standards (phpcs.xml: PSR-12, for src/, cron/tasks/ and the runner). Errors only,
+# not warnings (long lines). Locally only: CI (which sets CI=true) runs this script too, but
+# doesn't check coding standards.
+if [ "${CI:-}" != "true" ]; then
+  echo "Checking coding standards..."
+  set +e
+  phpcs_output=$(docker exec "${CONTAINER_NAME}" "${CONTAINER_WORKDIR}/includes/vendor/bin/phpcs" -n --no-colors \
+    --basepath="${CONTAINER_WORKDIR}" 2>&1)
+  phpcs_status=$?
+  set -e
+  if [ $phpcs_status -ne 0 ]; then
+    printf "%s\n" "$phpcs_output"
+    echo "Coding standard errors found. Fix what can be fixed automatically with:"
+    echo "  docker exec ${CONTAINER_NAME} includes/vendor/bin/phpcbf"
+    tests_failed=1
+  fi
+fi
+
 # Run PHPUnit suite (prefer vendor binary, fallback to global phpunit). Fail if neither exists.
 PHPUNIT_VENDOR_PATH="${CONTAINER_WORKDIR}/includes/vendor/bin/phpunit"
 PHPUNIT_FALLBACK_BIN="phpunit"

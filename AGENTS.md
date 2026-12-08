@@ -38,8 +38,10 @@ This script:
 
 This runs:
 1. PHP syntax linting on all `.php` files (excluding `includes/vendor`)
-2. PHPUnit test suite with `--testdox` output
-3. Standalone PHP test scripts in `deploy/tests/` that don't extend PHPUnit TestCase
+2. PHP_CodeSniffer, for errors against [phpcs.xml](phpcs.xml) (not warnings), only locally: it's
+   skipped when `CI=true`, as in GitHub Actions
+3. PHPUnit test suite with `--testdox` output
+4. Standalone PHP test scripts in `deploy/tests/` that don't extend PHPUnit TestCase
 
 **Run PHPUnit tests directly in container:**
 ```bash
