@@ -159,9 +159,6 @@ if (mysqli_num_rows($result) > 0) {
     fputcsv($fp, $csv_header, escape: '\\');
 
     while ($bill = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
-        $bill = array_map(static function ($value) {
-            return is_string($value) ? stripslashes($value) : $value;
-        }, $bill);
         fputcsv($fp, $bill, escape: '\\');
     }
 
@@ -207,9 +204,6 @@ if (mysqli_num_rows($result) > 0) {
     $first = true;
 
     while ($bill = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
-        $bill = array_map(static function ($value) {
-            return is_string($value) ? stripslashes($value) : $value;
-        }, $bill);
         fputcsv($fp, $bill, escape: '\\');
 
         if ($json_fp !== false) {
@@ -257,9 +251,6 @@ if (mysqli_num_rows($result) > 0) {
     fputcsv($fp, $csv_header, escape: '\\');
 
     while ($bill = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
-        $bill = array_map(static function ($value) {
-            return is_string($value) ? stripslashes($value) : $value;
-        }, $bill);
         fputcsv($fp, $bill, escape: '\\');
     }
 
@@ -323,9 +314,6 @@ if (mysqli_num_rows($result) > 0) {
     $exists = array();
 
     while ($bill = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
-        $bill = array_map(static function ($value) {
-            return is_string($value) ? stripslashes($value) : $value;
-        }, $bill);
 
         # Neaten up the bill text.
         $bill['text'] = preg_replace("/\n\s+/", "\n", $bill['text']);

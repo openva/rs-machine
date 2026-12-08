@@ -281,11 +281,11 @@ foreach ($bills as $bill) {
         // Log the addition or update
         if ($operation_type == 'add') {
             $log->put('Created ' . strtoupper($bill['number']) . ': '
-                . stripslashes($bill['catch_line']) . ' (https://richmondsunlight.com/bill/'
+                . $bill['catch_line'] . ' (https://richmondsunlight.com/bill/'
                 . SESSION_YEAR . '/' . $bill['number'] . '/)', 3);
         } elseif ($operation_type == 'update') {
             $log->put('Updated ' . strtoupper($bill['number']) . ': '
-                . stripslashes($bill['catch_line']) . ' (https://richmondsunlight.com/bill/'
+                . $bill['catch_line'] . ' (https://richmondsunlight.com/bill/'
                 . SESSION_YEAR . '/' . $bill['number']
                 . '/)', 2);
         }

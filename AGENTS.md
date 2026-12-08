@@ -638,6 +638,16 @@ Some code dates back to 2005-2008 and predates modern PHP practices. The codebas
 
 When adding new code, prefer modern PHP patterns (typed properties, constructor promotion, etc.) while respecting the existing style of files you're modifying.
 
+Modernize legacy files as they're changed for other reasons, not all at once:
+- **Queries**: move a file's SQL from `mysqli_query($GLOBALS['db'], ...)` with
+  `mysqli_real_escape_string()` to PDO prepared statements (`$dbh`). Retire `$GLOBALS['db']` once
+  nothing uses it.
+- **Tasks**: convert a legacy task in `cron/` to the `TaskContext`/`TaskResult` form in
+  `cron/tasks/` (see [cron/tasks/photosynthesis.php](cron/tasks/photosynthesis.php)).
+- **Don't `stripslashes()` text read from the database.** Stored text isn't escaped (the last
+  escaped records were fixed in December 2026, by [utilities/unescape_text.php](utilities/unescape_text.php)),
+  so it would only remove real backslashes.
+
 ## Development Tips
 
 - **Always populate `includes/` first**: Use `./docker-run.sh` to handle this automatically. The application will fail without these shared files.
