@@ -750,12 +750,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/openva/rs-video-processor.git",
-                "reference": "7d7f0dcd13d520bc694cba868fe0e12c3309d7ca"
+                "reference": "55bda490bf011338d0489aa90712de439744235c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/openva/rs-video-processor/zipball/7d7f0dcd13d520bc694cba868fe0e12c3309d7ca",
-                "reference": "7d7f0dcd13d520bc694cba868fe0e12c3309d7ca",
+                "url": "https://api.github.com/repos/openva/rs-video-processor/zipball/55bda490bf011338d0489aa90712de439744235c",
+                "reference": "55bda490bf011338d0489aa90712de439744235c",
                 "shasum": ""
             },
             "require": {
@@ -775,10 +775,7 @@
             "autoload": {
                 "psr-4": {
                     "RichmondSunlight\\VideoProcessor\\": "src/"
-                },
-                "files": [
-                    "includes/functions.inc.php"
-                ]
+                }
             },
             "autoload-dev": {
                 "psr-4": {
@@ -793,7 +790,7 @@
                 "source": "https://github.com/openva/rs-video-processor/tree/main",
                 "issues": "https://github.com/openva/rs-video-processor/issues"
             },
-            "time": "2026-12-08T00:08:57+00:00"
+            "time": "2026-12-08T00:56:18+00:00"
         },
         {
             "name": "phpmailer/phpmailer",

@@ -24,14 +24,6 @@
             "RsMachine\\Tests\\": "deploy/tests/"
         }
     },
-    "scripts": {
-        "post-install-cmd": [
-            "php deploy/fix_video_processor_autoload.php"
-        ],
-        "post-update-cmd": [
-            "php deploy/fix_video_processor_autoload.php"
-        ]
-    },
     "repositories": [
         {
             "type": "vcs",
