@@ -30,9 +30,8 @@ sudo update-alternatives --set php /usr/bin/php8.4
 
 # Install necessary packages. Every one of them must exist in Ubuntu 24.04's repositories: if any
 # doesn't, apt installs none of them. (Until December 2026, this list included awscli, which 24.04
-# doesn't have, so this line installed nothing.) npm is only for csvtojson.
-sudo apt-get install -y zip unzip npm poppler-utils mariadb-client
-sudo npm i -g csvtojson
+# doesn't have, so this line installed nothing.)
+sudo apt-get install -y zip unzip poppler-utils mariadb-client
 
 # Install AWS CLI v2, which Ubuntu 24.04 doesn't package, from AWS, or update it if it's installed.
 # It goes in /usr/local/bin/aws, where the crontab finds it.

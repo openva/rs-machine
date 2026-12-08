@@ -189,15 +189,47 @@ if (mysqli_num_rows($result) > 0) {
     $fp = fopen($downloads_dir . 'bills.csv', 'w');
     fputcsv($fp, $csv_header, escape: '\\');
 
+    /*
+     * The same bills as JSON, an array of objects keyed by column name, written a bill at a time,
+     * since it's tens of megabytes. It's written to a temporary file in cron/, outside downloads/,
+     * and moved into place, so the hourly S3 sync never copies half of it. (Until December 2026, bills.json was LIS's BILLS.CSV
+     * converted by csvtojson: only the current session, with the non-ASCII characters that LIS
+     * replaces with "?".)
+     */
+    $json_path = $downloads_dir . 'bills.json';
+    $json_tmp = __DIR__ . '/bills.json.tmp';
+    $json_fp = fopen($json_tmp, 'w');
+    if ($json_fp === false) {
+        $log->put('Could not write to ' . $json_tmp . '.', 6);
+    } else {
+        fwrite($json_fp, '[');
+    }
+    $first = true;
+
     while ($bill = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
         $bill = array_map(static function ($value) {
             return is_string($value) ? stripslashes($value) : $value;
         }, $bill);
         fputcsv($fp, $bill, escape: '\\');
+
+        if ($json_fp !== false) {
+            $bill['year'] = (int) $bill['year'];
+            fwrite($json_fp, ($first ? "\n" : ",\n")
+                . json_encode($bill, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+            $first = false;
+        }
     }
 
-    # Close the file.
+    # Close the files.
     fclose($fp);
+    if ($json_fp !== false) {
+        fwrite($json_fp, "\n]\n");
+        if (fclose($json_fp) && rename($json_tmp, $json_path)) {
+            $log->put('Exported bills.json.', 2);
+        } else {
+            $log->put('Could not finish writing ' . $json_path . '.', 6);
+        }
+    }
 }
 
 
