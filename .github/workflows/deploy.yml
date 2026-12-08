@@ -98,7 +98,7 @@ jobs:
         with:
           name: codebase
       # Secrets are scoped to this single step rather than dumped into the job environment via
-      # toJSON(secrets). Only the 23 variables config_variables.sh actually substitutes are
+      # toJSON(secrets). Only the 21 variables config_variables.sh actually substitutes are
       # exposed, and only for as long as this step runs -- so composer, apt and the test scripts
       # in the build job never see them. This is what CodeQL's actions/excessive-secrets-exposure
       # rule was flagging.
@@ -120,8 +120,6 @@ jobs:
           MEMCACHED_SERVER: ${{ secrets.MEMCACHED_SERVER }}
           OPENAI_KEY: ${{ secrets.OPENAI_KEY }}
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
-          AWS_SECRET_KEY: ${{ secrets.AWS_SECRET_KEY }}
-          AWS_ACCESS_KEY: ${{ secrets.AWS_ACCESS_KEY }}
           API_URL: ${{ secrets.API_URL }}
           IA_ACCESS_KEY: ${{ secrets.IA_ACCESS_KEY }}
           IA_SECRET_KEY: ${{ secrets.IA_SECRET_KEY }}
@@ -133,8 +131,7 @@ jobs:
           ./deploy/sftp_credentials.sh
       # Short-lived credentials for the IAM role rs-machine-github-actions (its ARN is the
       # repository variable AWS_ROLE_ARN), which may only upload the bundle and deploy it, and read
-      # the local test data. AWS_ACCESS_KEY and AWS_SECRET_KEY, above, are only written into the
-      # server's settings, for cron/start_video_processor.php.
+      # the local test data. The server uses its own instance role, so it gets no AWS keys.
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
