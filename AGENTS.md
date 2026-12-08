@@ -65,10 +65,14 @@ includes/vendor/bin/rector process --dry-run
 
 Rector is configured to upgrade code to PHP 8.3 standards. It processes the `cron/` and `deploy/` directories.
 
-**Run PHP_CodeSniffer (if installed):**
+**Run PHP_CodeSniffer:**
 ```bash
-includes/vendor/bin/phpcs --standard=PSR12 cron/
+docker exec rs_machine includes/vendor/bin/phpcs     # check
+docker exec rs_machine includes/vendor/bin/phpcbf    # fix what it can
 ```
+
+[phpcs.xml](phpcs.xml) applies PSR-12 to `src/`, `cron/tasks/`, `cron/run.php` and `cron/tasks.php`,
+not to the legacy scripts. New code there should pass it (lines over 120 characters are warnings).
 
 ### Dependency Management
 

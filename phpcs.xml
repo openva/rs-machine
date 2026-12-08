@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+    Coding standard for this repository's own modern code: PSR-12, for the classes in src/, the
+    tasks converted to the runner's form (cron/tasks/), and the runner itself. The legacy procedural
+    scripts in cron/ and utilities/ predate it, and aren't checked.
+
+    Check:  includes/vendor/bin/phpcs
+    Fix:    includes/vendor/bin/phpcbf
+-->
+<ruleset name="rs-machine">
+    <description>PSR-12, for rs-machine's own modern code.</description>
+
+    <file>src</file>
+    <file>cron/tasks</file>
+    <file>cron/run.php</file>
+    <file>cron/tasks.php</file>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+
+    <rule ref="PSR12"/>
+</ruleset>
