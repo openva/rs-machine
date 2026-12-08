@@ -13,8 +13,7 @@ namespace RsMachine;
  * but archive uploads, at $0.205 an hour. The small type costs $0.0376.
  *
  * A run started small stays small even if new videos arrive during it: they are processed
- * slowly, not lost. The instance type is fixed at launch (VideoProcessorLauncher), as it was
- * at start for the hand-built instance, whose type could be changed only while it was stopped.
+ * slowly, not lost. The instance type is fixed at launch (VideoProcessorLauncher).
  */
 final class VideoProcessorSize
 {

@@ -2,11 +2,12 @@
 <?php
 
 /**
- * Start Video Processor EC2 Instance
+ * Launch a Video Processor
  *
  * Checks whether new House or Senate videos are available by comparing the
  * latest scraped lists against cached copies on disk. If new videos are found,
- * or the processor has pending work, starts the rs-video-processor EC2 instance.
+ * or the processor has pending work, and no processor is running, launches one:
+ * a disposable EC2 instance from rs-video-processor's launch template.
  *
  * Scrapers:
  * - House (Granicus)
@@ -38,16 +39,9 @@ include_once(__DIR__ . '/../includes/vendor/autoload.php');
 define('MACHINE_CACHE_DIR', __DIR__);
 
 // Each run is a disposable instance launched from this template (rs-video-processor's
-// terraform/), which deletes itself when the pipeline is done. The keys need the
-// rs-video-processor-launch policy, which Terraform attaches.
+// terraform/), which deletes itself when the pipeline is done. rs-machine's instance role
+// (rs-machine-instance) needs the rs-video-processor-launch policy, which Terraform attaches.
 define('VIDEO_PROCESSOR_LAUNCH_TEMPLATE', 'rs-video-processor');
-
-// The hand-built instance used before November 2026. Until it is retired it is never started,
-// unless VIDEO_PROCESSOR_USE_HAND_BUILT is set to true here to go back to it; but a run of it
-// someone started by hand still counts as a processor running. The keys need the inline
-// StartVideoProcessor policy to start it.
-define('VIDEO_PROCESSOR_INSTANCE_ID', 'i-05a12457e82c9aed5');
-define('VIDEO_PROCESSOR_USE_HAND_BUILT', false);
 
 // Instantiate logging
 $log = new Log();
@@ -124,64 +118,6 @@ function has_new_records(array $current, array $cached): bool
     }
 
     return false;
-}
-
-/**
- * Get the current state and type of the EC2 instance
- *
- * @return array{state:?string,type:?string}
- */
-function describe_instance(Ec2Client $ec2, string $instanceId): array
-{
-    try {
-        $result = $ec2->describeInstances([
-            'InstanceIds' => [$instanceId],
-        ]);
-
-        $reservations = $result->get('Reservations');
-        if (empty($reservations) || empty($reservations[0]['Instances'])) {
-            return ['state' => null, 'type' => null];
-        }
-
-        $instance = $reservations[0]['Instances'][0];
-        return ['state' => $instance['State']['Name'] ?? null, 'type' => $instance['InstanceType'] ?? null];
-    } catch (AwsException $e) {
-        return ['state' => null, 'type' => null];
-    }
-}
-
-/**
- * Change the type of the stopped instance. On failure it is started as it is: a run on the
- * wrong size costs more or goes slower, while no run at all leaves the work waiting.
- */
-function resize_instance(Ec2Client $ec2, string $instanceId, string $type, Log $log): bool
-{
-    try {
-        $ec2->modifyInstanceAttribute([
-            'InstanceId' => $instanceId,
-            'InstanceType' => ['Value' => $type],
-        ]);
-        return true;
-    } catch (AwsException $e) {
-        $log->put('Could not make the video processor a ' . $type . '; starting it as it is: ' . $e->getMessage(), 5);
-        return false;
-    }
-}
-
-/**
- * Start the EC2 instance
- */
-function start_instance(Ec2Client $ec2, string $instanceId, Log $log): bool
-{
-    try {
-        $ec2->startInstances([
-            'InstanceIds' => [$instanceId],
-        ]);
-        return true;
-    } catch (AwsException $e) {
-        $log->put('Failed to start video processor instance: ' . $e->getMessage(), 6);
-        return false;
-    }
 }
 
 // Scrape latest House and Senate listings
@@ -288,15 +224,12 @@ $log->put(sprintf(
     $pending_total
 ), 3);
 
-// Initialize EC2 client
+// Initialize the EC2 client. Its credentials are the instance role's, from the instance metadata
+// service, as for every other AWS call on rs-machine.
 try {
     $ec2 = new Ec2Client([
         'region' => 'us-east-1',
         'version' => '2016-11-15',
-        'credentials' => [
-            'key' => AWS_ACCESS_KEY,
-            'secret' => AWS_SECRET_KEY,
-        ],
     ]);
 } catch (Exception $e) {
     $log->put('Could not initialize EC2 client: ' . $e->getMessage(), 6);
@@ -305,74 +238,32 @@ try {
 
 $wanted = VideoProcessorSize::choose($pending_counts, $has_new);
 
-if (!VIDEO_PROCESSOR_USE_HAND_BUILT) {
-    $launcher = new VideoProcessorLauncher($ec2, VIDEO_PROCESSOR_LAUNCH_TEMPLATE);
-    try {
-        $running = $launcher->running();
-    } catch (AwsException $e) {
-        $log->put('Could not list running video processors: ' . $e->getMessage(), 5);
-        exit(1);
-    }
-
-    // The hand-built instance isn't tagged, so it is looked up by ID. Once it has been
-    // terminated, its state is null or "terminated", and it is ignored.
-    ['state' => $hand_built_state] = describe_instance($ec2, VIDEO_PROCESSOR_INSTANCE_ID);
-    if ($hand_built_state === 'pending' || $hand_built_state === 'running') {
-        $running[] = ['id' => VIDEO_PROCESSOR_INSTANCE_ID, 'type' => '', 'state' => $hand_built_state];
-    }
-
-    if ($running !== []) {
-        $save_snapshots();
-        $log->put('A video processor is already ' . $running[0]['state'] . ' (' . $running[0]['id'] . ').', 2);
-        exit(0);
-    }
-
-    try {
-        $launch = $launcher->launch($wanted);
-    } catch (AwsException $e) {
-        $log->put('Failed to launch a video processor: ' . $e->getMessage(), 6);
-        exit(1);
-    }
-
-    $save_snapshots();
-    $log->put(sprintf(
-        'Launched a video processor: %s, %s, %s.%s',
-        $launch['id'],
-        $wanted,
-        $launch['market'],
-        $launch['spotRefusal'] === null ? '' : ' Spot was refused (' . $launch['spotRefusal'] . ').'
-    ), 4);
-    exit(0);
-}
-
-// The hand-built instance, if VIDEO_PROCESSOR_USE_HAND_BUILT is set.
-['state' => $state, 'type' => $type] = describe_instance($ec2, VIDEO_PROCESSOR_INSTANCE_ID);
-
-if ($state === null) {
-    $log->put('Could not determine video processor instance state.', 5);
+$launcher = new VideoProcessorLauncher($ec2, VIDEO_PROCESSOR_LAUNCH_TEMPLATE);
+try {
+    $running = $launcher->running();
+} catch (AwsException $e) {
+    $log->put('Could not list running video processors: ' . $e->getMessage(), 5);
     exit(1);
 }
 
-if ($state === 'running' || $state === 'pending') {
+if ($running !== []) {
     $save_snapshots();
-    $log->put('Video processor instance is already ' . $state . '.', 2);
+    $log->put('A video processor is already ' . $running[0]['state'] . ' (' . $running[0]['id'] . ').', 2);
     exit(0);
 }
 
-if ($state === 'stopping') {
-    // Snapshots are deliberately not saved: the next run must try again.
-    $log->put('Video processor instance is stopping; will check again later.', 3);
-    exit(0);
-}
-
-// Instance is stopped (or in another non-running state). Size it for the work, then start it.
-if ($state === 'stopped' && $type !== $wanted && resize_instance($ec2, VIDEO_PROCESSOR_INSTANCE_ID, $wanted, $log)) {
-    $type = $wanted;
-}
-
-if (start_instance($ec2, VIDEO_PROCESSOR_INSTANCE_ID, $log)) {
-    $save_snapshots();
-    $log->put('Started video processor instance (' . ($type ?? 'unknown type') . ').', 4);
-} else {
+try {
+    $launch = $launcher->launch($wanted);
+} catch (AwsException $e) {
+    $log->put('Failed to launch a video processor: ' . $e->getMessage(), 6);
     exit(1);
 }
+
+$save_snapshots();
+$log->put(sprintf(
+    'Launched a video processor: %s, %s, %s.%s',
+    $launch['id'],
+    $wanted,
+    $launch['market'],
+    $launch['spotRefusal'] === null ? '' : ' Spot was refused (' . $launch['spotRefusal'] . ').'
+), 4);
