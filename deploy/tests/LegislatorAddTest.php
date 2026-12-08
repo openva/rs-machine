@@ -268,9 +268,9 @@ class LegislatorAddTest extends TestCase
     {
         $this->pdo->prepare(
             'INSERT INTO terms (id, person_id, name_formatted, lis_shortname, lis_id, chamber, party,
-                district_id, partisanship, date_started, date_ended, date_created)
+                district_id, partisanship, date_started, date_ended, date_created, date_modified)
             VALUES (:id, :person_id, "Del. William Testwiley (R-Test)", "testwiley", :lis_id,
-                :chamber, "R", 1, 0, "2018-01-10", :date_ended, NOW())'
+                :chamber, "R", 1, 0, "2018-01-10", :date_ended, NOW(), NOW())'
         )->execute([
             ':id' => $id,
             ':person_id' => $person_id,
