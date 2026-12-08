@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "22d870294de9217cb845d1438ddf0765",
+    "content-hash": "4a0189212a64d7941d11fd34fa0d630a",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -750,12 +750,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/openva/rs-video-processor.git",
-                "reference": "f40e5329916548a903c2fe3b808086f5dcfacb7b"
+                "reference": "7d7f0dcd13d520bc694cba868fe0e12c3309d7ca"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/openva/rs-video-processor/zipball/f40e5329916548a903c2fe3b808086f5dcfacb7b",
-                "reference": "f40e5329916548a903c2fe3b808086f5dcfacb7b",
+                "url": "https://api.github.com/repos/openva/rs-video-processor/zipball/7d7f0dcd13d520bc694cba868fe0e12c3309d7ca",
+                "reference": "7d7f0dcd13d520bc694cba868fe0e12c3309d7ca",
                 "shasum": ""
             },
             "require": {
@@ -764,7 +764,6 @@
                 "ezyang/htmlpurifier": "^4.13",
                 "php": "^8.0",
                 "phpmailer/phpmailer": "^7.4",
-                "romainneutron/sphinx-search-api-php-client": "2.0.8.1",
                 "simplepie/simplepie": "^1.7",
                 "symfony/yaml": "^7.4"
             },
@@ -794,7 +793,7 @@
                 "source": "https://github.com/openva/rs-video-processor/tree/main",
                 "issues": "https://github.com/openva/rs-video-processor/issues"
             },
-            "time": "2026-12-07T23:59:42+00:00"
+            "time": "2026-12-08T00:08:57+00:00"
         },
         {
             "name": "phpmailer/phpmailer",
@@ -1037,16 +1036,6 @@
                 "source": "https://github.com/php-fig/http-message/tree/2.0"
             },
             "time": "2023-04-04T09:54:51+00:00"
-        },
-        {
-            "name": "romainneutron/sphinx-search-api-php-client",
-            "version": "2.0.8.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/romainneutron/Sphinx-Search-API-PHP-Client/",
-                "reference": "origin/master"
-            },
-            "type": "library"
         },
         {
             "name": "simplepie/simplepie",

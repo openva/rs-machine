@@ -36,18 +36,6 @@
         {
             "type": "vcs",
             "url": "git@github.com:openva/rs-video-processor.git"
-        },
-        {
-            "type": "package",
-            "package": {
-                "name": "romainneutron/sphinx-search-api-php-client",
-                "version": "2.0.8.1",
-                "source": {
-                    "url": "https://github.com/romainneutron/Sphinx-Search-API-PHP-Client/",
-                    "type": "git",
-                    "reference": "origin/master"
-                }
-            }
         }
     ]
 }
