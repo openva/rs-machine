@@ -28,6 +28,16 @@ sudo apt-get install -y php8.4-cli php8.4-curl php8.4-gd php8.4-mysql php8.4-mbs
     php8.4-zip php8.4-memcached
 sudo update-alternatives --set php /usr/bin/php8.4
 
+# Get the MariaDB client from MariaDB's repository, in the same major version as production's
+# database (11.4), rather than Ubuntu's 10.11. Use its mariadb-* commands (mariadb-dump): the old
+# mysql* names (mysqldump) still work, but warn that they're deprecated and will be removed.
+if [ ! -f /etc/apt/sources.list.d/mariadb.list ]; then
+    sudo curl -sSLo /usr/share/keyrings/mariadb-keyring.gpg https://supplychain.mariadb.com/mariadb-keyring-2019.gpg
+    echo "deb [signed-by=/usr/share/keyrings/mariadb-keyring.gpg] https://dlm.mariadb.com/repo/mariadb-server/11.4/repo/ubuntu $(lsb_release -sc) main" \
+        | sudo tee /etc/apt/sources.list.d/mariadb.list > /dev/null
+    sudo apt-get update
+fi
+
 # Install necessary packages. Every one of them must exist in Ubuntu 24.04's repositories: if any
 # doesn't, apt installs none of them. (Until December 2026, this list included awscli, which 24.04
 # doesn't have, so this line installed nothing.)
