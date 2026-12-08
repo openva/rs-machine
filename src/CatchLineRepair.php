@@ -94,7 +94,6 @@ class CatchLineRepair
         curl_setopt($ch, CURLOPT_TIMEOUT, 30);
         $body = curl_exec($ch);
         $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($body === false || $status !== 200) {
             throw new \RuntimeException('LIS API returned HTTP ' . $status . ' for legislation ID '

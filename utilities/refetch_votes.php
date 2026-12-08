@@ -73,7 +73,6 @@ if ($from_file !== null) {
     curl_setopt($ch, CURLOPT_TIMEOUT, 300);
     $response = curl_exec($ch);
     $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     if ($response === false || $status !== 200) {
         fwrite(STDERR, 'Could not retrieve the votes from LIS (HTTP ' . $status . ").\n");
         exit(1);

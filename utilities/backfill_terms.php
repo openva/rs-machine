@@ -88,7 +88,6 @@ foreach ($sessions as $session) {
         if (curl_getinfo($ch, CURLINFO_HTTP_CODE) !== 200) {
             $response = false;
         }
-        curl_close($ch);
     }
     $data = $response === false ? null : json_decode($response, true);
     if (!is_array($data) || !isset($data['Members']) || !is_array($data['Members'])) {

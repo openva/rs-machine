@@ -93,7 +93,6 @@ function lis_api(string $path, array $query): ?array
         ]);
         $body = curl_exec($ch);
         $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
         if ($body !== false && $status === 200) {
             $json = json_decode((string) $body, true);
             if (is_array($json)) {

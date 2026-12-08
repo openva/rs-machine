@@ -62,7 +62,6 @@ foreach (['H', 'S'] as $chamber_code) {
     $response = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $error = curl_error($ch);
-    curl_close($ch);
 
     if ($response === false || $http_code >= 400) {
         $log->put('Error: Committee API request failed for chamber ' . $chamber_code . ' with HTTP ' . $http_code . ': ' . $error, 8);

@@ -112,7 +112,6 @@ foreach ($bills as $bill) {
     $result = json_decode((string) $response, true);
     if (\RsMachine\OpenAiQuota::isExhausted($result)) {
         $quota->recordExhausted($log, 'tags', $result);
-        curl_close($ch);
         return $quota->skipped();
     }
     if (!isset($result['choices'][0]['message']['content'])) {
