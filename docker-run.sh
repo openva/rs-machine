@@ -37,7 +37,7 @@ docker compose up -d --build
 
 # Wait for MariaDB to be available inside the container
 echo "Waiting for MariaDB (rs_machine_db) to report healthy..."
-until docker exec rs_machine_db mysqladmin ping -h localhost --silent >/dev/null 2>&1; do
+until docker exec rs_machine_db healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1; do
     sleep 1
 done
 

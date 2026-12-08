@@ -24,7 +24,7 @@ mkdir -p "$backup_dir"
 timestamp="$(date +"%Y%m%d_%H%M%S")"
 backup_file="${backup_dir}/rs-machine-${DB_NAME}-${timestamp}.sql.gz"
 
-mysqldump -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" \
+mariadb-dump -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" \
     --single-transaction --quick --routines --triggers "$DB_NAME" | gzip > "$backup_file"
 
 # Keep only the 3 most recent backups

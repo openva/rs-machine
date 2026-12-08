@@ -22,10 +22,13 @@ services:
     container_name: rs_machine_db
     volumes:
       - db_data:/var/lib/mariadb/
+    # Healthy once the database has been loaded and the server accepts connections. (While it
+    # loads database.sql, which can take minutes, the server doesn't listen, hence the long start
+    # period: failures don't count during it, and the first success ends it.)
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      start_period: 30s
-      interval: 10s
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 600s
+      interval: 5s
       timeout: 5s
       retries: 3
 
