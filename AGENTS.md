@@ -62,10 +62,13 @@ find . -path './includes/vendor' -prune -o -name '*.php' -type f -print0 | xargs
 
 **Run Rector for PHP modernization:**
 ```bash
-includes/vendor/bin/rector process --dry-run
+docker exec rs_machine includes/vendor/bin/rector process --dry-run             # see what it would change
+docker exec rs_machine includes/vendor/bin/rector process src/SomeClass.php     # apply it to a file
 ```
 
-Rector is configured to upgrade code to PHP 8.3 standards. It processes the `cron/` and `deploy/` directories.
+[rector.php](rector.php) upgrades code to PHP 8.4, in `src/`, `cron/`, `utilities/` and `deploy/`. Nothing
+runs it automatically, and most of its changes (to about 90 files, as of December 2026) haven't been
+applied. Apply them a file at a time, as files are changed, and run the tests afterward.
 
 **Run PHP_CodeSniffer:**
 ```bash
@@ -560,8 +563,12 @@ The code interacts with:
    - Uploads a **credential-free** artifact, retained 1 day
 2. **Deploy job (conditional on build success, and only from `main`):**
    - Downloads artifact from build job
-   - Populates credentials — `config_variables.sh`, `aws_credentials.sh`, `sftp_credentials.sh` run *here*, not in the build
-   - Configures AWS credentials
+   - Populates credentials — `config_variables.sh`, `sftp_credentials.sh` run *here*, not in the build
+   - Gets short-lived AWS credentials by assuming the IAM role `rs-machine-github-actions` through
+     GitHub's OIDC provider, with no stored keys (`local-tests.yml` does too). Its ARN is the
+     repository variable `AWS_ROLE_ARN`. It may only upload and deploy the bundle and read the local
+     test data; its policy is in AWS (`aws iam get-role-policy --role-name rs-machine-github-actions
+     --policy-name rs-machine-github-actions`), not in this repository
    - Uploads to S3: `s3://deploy.richmondsunlight.com/rs-machine-master.zip`
    - Triggers CodeDeploy to RS-Machine-Fleet with OneAtATime deployment
 
@@ -624,8 +631,8 @@ Some code dates back to 2005-2008 and predates modern PHP practices. The codebas
 - **Direct database access**: No ORM, raw SQL with string concatenation and escaping
 
 **Modernization Approach:**
-- [rector.php](rector.php) configured to upgrade code to PHP 8.3 standards
-- Processes `cron/` and `deploy/` directories
+- [rector.php](rector.php) configured to upgrade code to PHP 8.4 (see "Code Quality" above)
+- Processes `src/`, `cron/`, `utilities/` and `deploy/`
 - **Be conservative**: Avoid breaking functionality for the sake of modernization
 - **Test thoroughly**: Changes to cron jobs affect production data processing
 
