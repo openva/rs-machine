@@ -75,7 +75,8 @@ foreach ($bills as $bill) {
      * Step 2: Convert PDF to Text
      */
     $tmpTxtFile = $tmpPdfFile . '.txt';
-    exec("pdftotext $tmpPdfFile $tmpTxtFile");
+    // -layout keeps each row of the statement's tables on one line, so the amounts stay with their years.
+    exec('pdftotext -layout ' . escapeshellarg($tmpPdfFile) . ' ' . escapeshellarg($tmpTxtFile));
 
     /*
      * Read the converted text
@@ -97,15 +98,19 @@ foreach ($bills as $bill) {
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
         'model' => 'gpt-5-mini',
+        'reasoning_effort' => 'low',
         'messages' => [
             [
-                "role" => "system",
-                "content" => "What does this Fiscal Impact Statement say that this legislation will
-                    cost? Please provide the answer in a single paragraph, without using numbered
-                    lists or bullet points. Please specify which agency, department, or
-                    organization created the fiscal impact statement, which is usually the the
-                    Department of Planning and Budget, but may come from others, such as the
-                    Virginia Criminal Sentencing Commission."
+                'role' => 'system',
+                'content' => 'Summarize this Virginia fiscal impact statement for a general reader, in 2-3 '
+                    . 'plain sentences (under 80 words). Begin with the bottom line: the estimated cost or '
+                    . 'revenue change to the state (and to localities, if stated), with the first-year and '
+                    . 'ongoing annual amounts. If the impact is indeterminate or none, say so plainly and '
+                    . 'briefly why. Name the agency that prepared the fiscal impact statement (usually the '
+                    . 'Department of Planning and Budget, but sometimes others, such as the Virginia '
+                    . 'Criminal Sentencing Commission). Mention whether a budget amendment is needed only '
+                    . 'if it is. Leave out hourly rates, cost breakdowns, budget item numbers, and jargon '
+                    . 'such as "FTE" (say "one full-time position"). Use only what the statement says.',
             ],
             [
                 "role" => "user",
