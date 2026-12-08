@@ -142,24 +142,27 @@ silently doing nothing.
 ### Core Components
 
 **1. Cron Job System**
-The heart of this codebase is a collection of **29 PHP scripts** in `cron/` that run at scheduled intervals (see [deploy/crontab.txt](deploy/crontab.txt)). These jobs:
-- Fetch CSV files from Virginia's LIS via FTP (using [fetch_csv.sh](cron/fetch_csv.sh) scripts)
-- Parse the CSVs and update the database
-- Download PDFs and videos (House and Senate floor sessions)
+The heart of this codebase is the PHP scripts in `cron/` (and `cron/tasks/`), which
+[cron/run.php](cron/run.php) runs on the schedules in [cron/tasks.php](cron/tasks.php). These jobs:
+- Fetch CSV files from LIS over HTTPS (with [fetch_csv.sh](cron/fetch_csv.sh)), and query the LIS API
+- Parse them and update the database
+- Download bills' PDFs, and start rs-video-processor when there's new floor video
 - Generate exports for public consumption
 - Sync data to S3 for public downloads
 
-The 29 cron scripts are:
+The scripts are:
 - Task runner: [run.php](cron/run.php) + [tasks.php](cron/tasks.php) (superseding update.php, since removed)
 - Bill processing: [bills.php](cron/bills.php), [history.php](cron/history.php), [summaries.php](cron/summaries.php), [full_text.php](cron/full_text.php)
 - Legislative activity: [vote.php](cron/vote.php), [meetings.php](cron/meetings.php), [dockets.php](cron/dockets.php), [minutes.php](cron/minutes.php)
-- Legislator data: [legislators.php](cron/legislators.php), [committee_members.php](cron/committee_members.php)
-- Bill metadata: [copatrons.php](cron/copatrons.php), [code_sections.php](cron/code_sections.php), [tags.php](cron/tags.php)
+- Legislator data: [legislators.php](cron/legislators.php), [committee_members.php](cron/committee_members.php), [tasks/archive_websites.php](cron/tasks/archive_websites.php) (has the Wayback Machine archive legislators' websites)
+- Bill metadata: [copatrons.php](cron/copatrons.php), [code_sections.php](cron/code_sections.php), [tags.php](cron/tags.php), [related_bills.php](cron/related_bills.php), [articles.php](cron/articles.php) (news articles about bills)
+- Code of Virginia: [code_structure.php](cron/code_structure.php) (loads the Code's structure and citations from vacode.org), [code_placement.php](cron/code_placement.php) (places the sections bills name within it)
 - Fiscal data: [fiscal_impact.php](cron/fiscal_impact.php), [summarize_fis.php](cron/summarize_fis.php)
-- Analysis: [partisanship.php](cron/partisanship.php)
-- Data maintenance: [cleanup.php](cron/cleanup.php), [cache.php](cron/cache.php), [export.php](cron/export.php), [checks.php](cron/checks.php)
-- Media: [download_pdfs.php](cron/download_pdfs.php), and [start_video_processor.php](cron/start_video_processor.php), which starts rs-video-processor's EC2 instance when there's new House or Senate video
-- Utilities: [update_places.php](cron/update_places.php)
+- Analysis and writing: [partisanship.php](cron/partisanship.php), [bills_status_narratives.php](cron/bills_status_narratives.php) (bills' status narratives, with OpenAI), [day_highlights.php](cron/day_highlights.php) and [day_briefs.php](cron/day_briefs.php) (the website's day pages)
+- Data maintenance: [cleanup.php](cron/cleanup.php), [cache.php](cron/cache.php), [export.php](cron/export.php), [checks.php](cron/checks.php), [tasks/sessions.php](cron/tasks/sessions.php) (adds new sessions from LIS)
+- Logs: [log_prune.php](cron/log_prune.php) (trims the `logs` table), [tasks/log_rotate.php](cron/tasks/log_rotate.php) (archives `logs/site.log`)
+- Media: [download_pdfs.php](cron/download_pdfs.php), and [start_video_processor.php](cron/start_video_processor.php), which launches a video processor when there's new House or Senate video or pending work
+- Places: [update_places.php](cron/update_places.php) (run by the crontab, not the runner)
 - Photosynthesis: [tasks/photosynthesis.php](cron/tasks/photosynthesis.php) (fills smart portfolios), [tasks/portfolio_email.php](cron/tasks/portfolio_email.php) (each morning's email to users about their portfolios' bills; `PORTFOLIO_EMAIL` decides whether it sends, or only logs what it would send)
 
 **2. Task Runner ([cron/run.php](cron/run.php) + [cron/tasks.php](cron/tasks.php))**
@@ -189,8 +192,7 @@ or `failed` — so "the source file was unchanged" is distinguishable from "the 
 be read." Both previously looked identical in the logs.
 
 Available tasks are whatever `cron/tasks.php` declares; run `php cron/run.php --list` for the
-current set rather than relying on a list here. As of writing there are 25, of which 12 are in the
-"all" pass.
+current set rather than relying on a list (or a count) here.
 
 **Task file formats.** The runner accepts two, so conversion can happen file by file:
 - **Converted:** the file returns a closure taking a `TaskContext` and returning a `TaskResult`.
@@ -257,7 +259,7 @@ an update. `run.php` is CLI-only.
 
 **4. CSV Fetching and Parsing**
 - CSV files are downloaded from LIS via [cron/fetch_csv.sh](cron/fetch_csv.sh) shell scripts
-- Files are stored in `cron/` directory (e.g., `cron/bills.csv`, `cron/committees.csv`)
+- Files are stored in `cron/` directory (e.g., `cron/bills.csv`, `cron/summaries.csv`)
 - LIS publishes each session's files only once it has data for them, so early in a session some
   are missing (a 404, for which fetch_csv.sh exits 4). The runner then removes the local copy,
   which is the previous session's, and skips a task when LIS has none of its files. That's
@@ -284,7 +286,7 @@ crontab heartbeat (* * * * * run.php --due)
     ↓ (consults cron/tasks.php for what is due, and starts each due job as its own process)
 cron/run.php <job>
     ↓ (takes the task's lock, then fetches its declared CSVs via fetch_csv.sh)
-LIS FTP Server → CSV files in cron/
+LIS's file storage (lis.blob.core.windows.net, over HTTPS) → CSV files in cron/
     ↓
 Task file (bills.php, history.php, etc.)
     ↓
@@ -542,7 +544,7 @@ These must be updated annually before each new legislative session.
 **API Keys:**
 The code interacts with:
 - LIS API (requires `LIS_KEY`)
-- LIS FTP (requires `LIS_FTP_USERNAME` and `LIS_FTP_PASSWORD`)
+- LIS's CSV files (public, at lis.blob.core.windows.net; no credentials)
 - OpenAI API (for summarization)
 - AWS S3 (for hosting downloads)
 - Slack (for notifications)
@@ -659,7 +661,7 @@ Modernize legacy files as they're changed for other reasons, not all at once:
   docker exec rs_machine php cron/run.php bills
   ```
 - **Understanding production schedule**: Check [cron/tasks.php](cron/tasks.php), not the crontab — `deploy/crontab.txt` is now just a one-line heartbeat plus the handful of jobs the runner doesn't manage. `php cron/run.php --list` prints the schedule as a table.
-- **LIS credentials required**: The codebase assumes access to LIS's FTP server and API. For local development, `settings-docker.inc.php` stubs out most API keys as empty strings, so some functionality won't work without real credentials.
+- **LIS credentials required**: The codebase assumes access to LIS's API (`LIS_KEY`); its CSV files need none. For local development, `settings-docker.inc.php` stubs out most API keys as empty strings, so some functionality won't work without real credentials.
 - **Local overrides**: Create `settings.local.inc.php` (gitignored) to override configuration constants without modifying tracked files.
 - **Memcached dependency**: Some scripts expect Memcached running on localhost:11211. Docker Compose handles this automatically.
 - **Missing legislators are normal**: During session start, some bills may reference legislators not yet in the database. These are logged and should be addressed by running the legislators update.
