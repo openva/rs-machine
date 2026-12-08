@@ -49,7 +49,11 @@ if ($senate_enabled) {
     $response = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-    if ($http_code != 200) {
+    if ($http_code == 204) {
+        # LIS returns 204 when it has no minutes for the session, which is expected
+        # until the session begins
+        $log->put('No minutes published yet for session ' . $session_code . ' (HTTP 204)', IN_SESSION ? 5 : 2);
+    } elseif ($http_code != 200) {
         $log->put('Failed to retrieve minutes list from API: HTTP ' . $http_code, 3);
     } else {
         $minutes_list = json_decode($response, true);
