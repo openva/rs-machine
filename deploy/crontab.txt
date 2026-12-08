@@ -59,9 +59,6 @@
 # so this does not need updating annually. Note that `%` must be escaped as `\%` in a crontab.
 0 3 * * * /usr/bin/zip -rj rs-machine/downloads/bills/$(date +\%Y) rs-machine/downloads/bills/$(date +\%Y)
 
-# Convert bill data to JSON.
-0 * * * * csvtojson --ignoreEmpty=true rs-machine/cron/bills.csv > rs-machine/downloads/bills.json
-
 # Store exports on S3.
 5 * * * * /usr/bin/flock -n -E 0 /run/lock/rs-s3-sync.lock aws s3 sync rs-machine/downloads s3://downloads.richmondsunlight.com --grants read=uri=http://acs.amazonaws.com/groups/global/AllUsers --storage-class REDUCED_REDUNDANCY >/dev/null 2>&1
 

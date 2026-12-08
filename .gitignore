@@ -27,3 +27,4 @@ cron/hashes/
 
 # Claude Code instructions particular to the maintainer's machine
 /CLAUDE.local.md
+cron/bills.json.tmp
