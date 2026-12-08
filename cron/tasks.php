@@ -194,13 +194,6 @@ return [
                     . 'November 2026, it was only ever run by hand.',
     ],
 
-    'representatives_table' => [
-        'schedule' => '31 3 * * *',
-        'in_all'   => false,
-        'timeout'  => 300,
-        'comment'  => 'Syncs the legacy representatives table from people + terms.',
-    ],
-
     'partisanship' => [
         'schedule' => null,
         'in_all'   => true,
