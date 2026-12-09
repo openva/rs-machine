@@ -183,6 +183,18 @@ return [
                     . 'deactivates records, so it should run on a predictable daily cadence.',
     ],
 
+    'committees' => [
+        'schedule' => '1 13 * * *',
+        'in_all'   => false,
+        'timeout'  => 300,
+        'comment'  => 'Makes the committees and subcommittees match LIS\'s list (see '
+                    . 'cron/tasks/committees.php), before committee_members fetches their members. '
+                    . 'Daily, so that subcommittees are added as they\'re formed at the start of a '
+                    . 'session; it skips itself outside the legislative season. Until December '
+                    . '2026, it was only ever run by hand (as utilities/committees.php, which still '
+                    . 'works at any time of year).',
+    ],
+
     'committee_members' => [
         'schedule' => '11 13 * * *',
         'in_all'   => false,
