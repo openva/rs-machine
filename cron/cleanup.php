@@ -180,15 +180,22 @@ $query($sql);
 # The only way we know to retrieve bills' full text is if there's an entry in bills_full_text that
 # is missing the full text. In the rare circumstance that this happens, recreate the entry in the
 # bills_full_text table.
+#
+# Only the session being cleaned up, like the rest of this file. Over every session, this read all
+# of the bills table (1 GB, more than the database's buffer pool) every hour, and an INSERT ...
+# SELECT locks the rows it reads, so for as long as it ran (up to 747 seconds, in December 2026)
+# nothing else could update a bill. Another session's bills can be done with run.php --session.
 $sql = 'INSERT INTO
             bills_full_text (bill_id, session_id, number, date_introduced, date_created)
             SELECT bills.id, bills.session_id, bills.number, bills.date_introduced, NOW()
         FROM bills
-        LEFT JOIN bills_full_text
-            ON bills.id = bills_full_text.bill_id
         WHERE
-            bills_full_text.bill_id IS NULL AND
-            bills.date_introduced IS NOT NULL';
+            bills.session_id = ' . (int) $session_id . ' AND
+            bills.date_introduced IS NOT NULL AND
+            NOT EXISTS (
+                SELECT 1
+                FROM bills_full_text
+                WHERE bills_full_text.bill_id = bills.id)';
 $query($sql);
 
 ###
@@ -389,14 +396,19 @@ $query($sql);
 ###
 # DELETE ORPHANED FULL TEXT
 # Any full text entries that have no associated bills can be erased.
+#
+# Only the session being cleaned up, like the rest of this file. Over every session, this looked
+# up each of about 13,000 entries without text in a table of nearly 2 GB, every hour, taking up to
+# 109 seconds (in December 2026).
 ###
 $sql = 'DELETE FROM bills_full_text
-		WHERE text IS NULL
-		AND 
-			(SELECT COUNT(*)
-			FROM bills
-			WHERE
-				id=bills_full_text.bill_id) = 0';
+		WHERE
+			session_id = ' . (int) $session_id . ' AND
+			text IS NULL AND
+			NOT EXISTS (
+				SELECT 1
+				FROM bills
+				WHERE bills.id = bills_full_text.bill_id)';
 $query($sql);
 
 ###
