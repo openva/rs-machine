@@ -423,6 +423,17 @@ final class Committees
         return $shortname;
     }
 
+    /**
+     * A stored committee's number in LIS: "H02" for House Appropriations, and "H02001" for its
+     * first subcommittee. fromLis() stores a subcommittee's lis_id as its parent's number and its
+     * own run together (2001, from "H02001"), so a subcommittee's is padded to five digits.
+     */
+    public static function number(string $chamber, int $lisId, bool $subcommittee): string
+    {
+        return ($chamber === 'house' ? 'H' : 'S')
+            . str_pad((string) $lisId, $subcommittee ? 5 : 2, '0', STR_PAD_LEFT);
+    }
+
     private static function key(string $chamber, int $lisId, ?int $parentLisId): string
     {
         return $chamber . ':' . ($parentLisId === null ? '' : $parentLisId . ':') . $lisId;

@@ -125,6 +125,35 @@ class CommitteesTest extends TestCase
         $this->assertNull(Committees::fromLis(['CommitteeNumber' => 'X1'] + $this->sample['H01'], '2026-12-08'));
     }
 
+    public function testAStoredCommitteesNumberIsLisNumber(): void
+    {
+        $this->assertSame('H02', Committees::number('house', 2, false));
+        $this->assertSame('H02001', Committees::number('house', 2001, true));
+        $this->assertSame('S13', Committees::number('senate', 13, false));
+        $this->assertSame('S01104', Committees::number('senate', 1104, true));
+    }
+
+    /**
+     * committee_members finds each stored committee in LIS by its number, so every committee and
+     * subcommittee that LIS lists must have the number it was stored from.
+     */
+    public function testEveryStoredCommitteeGetsBackTheNumberItWasStoredFrom(): void
+    {
+        $checked = 0;
+        foreach ($this->sample as $number => $committee) {
+            $stored = Committees::fromLis($committee, '2026-12-08');
+            if ($stored === null) {
+                continue;
+            }
+            $this->assertSame(
+                $number,
+                Committees::number($stored['chamber'], $stored['lis_id'], $stored['parent_lis_id'] !== null)
+            );
+            $checked++;
+        }
+        $this->assertGreaterThan(50, $checked);
+    }
+
     public function testAMissingCommitteeAndItsSubcommitteeAreAdded(): void
     {
         $changes = Committees::changes([

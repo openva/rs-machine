@@ -1,8 +1,8 @@
 <?php
 
 /*
- * Bring committee memberships up to date with LIS: add new members, and end the memberships of
- * anybody LIS no longer lists as a member.
+ * Bring committee and subcommittee memberships up to date with LIS: add new members, and end the
+ * memberships of anybody LIS no longer lists as a member.
  */
 
 include_once(__DIR__ . '/../includes/settings.inc.php');
@@ -20,8 +20,6 @@ $GLOBALS['dbh'] = $db;
  * Instantiate the logging class
  */
 $log = new Log();
-
-$import = new Import($log);
 
 /*
  * Prepare session code for API calls
@@ -48,7 +46,7 @@ foreach (['H', 'S'] as $chamber_code) {
     $query_params = [
         'sessionID' => SESSION_LIS_API_ID,
         'chamberCode' => $chamber_code,
-        'includeSubCommittees' => 'false'
+        'includeSubCommittees' => 'true'
     ];
 
     $ch = curl_init();
@@ -103,9 +101,15 @@ if (count($api_committees) < 20) {
 }
 
 /*
- * Step 2: Generate a list of committees from local database
+ * Step 2: The committees and subcommittees in the database that LIS numbers (the subcommittees
+ * that the committees task adds; those from before 2026 have no LIS number, and have ended).
  */
-$committees = $import->create_committee_list();
+$committees = $GLOBALS['dbh']->query(
+    'SELECT id, lis_id, chamber, parent_id
+    FROM committees
+    WHERE date_ended IS NULL AND lis_id IS NOT NULL
+    ORDER BY parent_id IS NOT NULL, id'
+)->fetchAll(PDO::FETCH_ASSOC);
 
 if (empty($committees)) {
     $log->put('Error: No committees found in database.', 8);
@@ -147,9 +151,12 @@ $total_members = 0;
 $current_members = [];
 
 foreach ($committees as $committee) {
-    // Build the committee number from chamber and lis_id
-    $chamber_prefix = strtoupper($committee['chamber']) === 'HOUSE' ? 'H' : 'S';
-    $committee_number = $chamber_prefix . str_pad($committee['lis_id'], 2, '0', STR_PAD_LEFT);
+    // The committee's number in LIS: "H02" for a committee, "H02001" for a subcommittee.
+    $committee_number = \RsMachine\Committees::number(
+        strtolower($committee['chamber']),
+        (int) $committee['lis_id'],
+        $committee['parent_id'] !== null
+    );
 
     // Look up the API's CommitteeID for this committee
     if (!isset($api_committees[$committee_number])) {
@@ -160,6 +167,9 @@ foreach ($committees as $committee) {
     $committee_api_id = $api_committees[$committee_number];
 
     $log->put('Fetching members for committee ' . $committee_number . ' (API ID: ' . $committee_api_id . ', DB ID: ' . $committee['id'] . ')', 2);
+
+    // With subcommittees, about 100 requests, so space them out (as Committees::fetch() does).
+    usleep(100000);
 
     // Call the MembersByCommittee API endpoint
     $url = 'https://lis.virginia.gov/MembersByCommittee/api/getcommitteememberslistasync';
