@@ -65,6 +65,30 @@ $manifest = require __DIR__ . '/tasks.php';
 $log      = new Log();
 
 /*
+ * Give the log a database connection of its own, opened the first time this process logs
+ * something. Without one, the logs table got only what tasks logged after calling
+ * Database::connect(): not a task's timeout, which this process reports before it connects to
+ * anything, nor anything from the tasks that use the runner's connection (such as cleanup). Those
+ * went to Slack alone. It's a separate connection from the tasks', so that a message survives a
+ * task's transaction being rolled back, and a short timeout, so that a database that's down
+ * doesn't hold up the Slack message too. method_exists(), because Log comes from
+ * richmondsunlight.com's deploy branch, which may not have use_connection() yet.
+ */
+if (method_exists('Log', 'use_connection')) {
+    Log::use_connection(static function (): ?PDO {
+        try {
+            return new PDO(PDO_DSN, PDO_USERNAME, PDO_PASSWORD, [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_TIMEOUT            => 5,
+                PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci',
+            ]);
+        } catch (PDOException $e) {
+            return null;
+        }
+    });
+}
+
+/*
  * ---- Argument parsing ----------------------------------------------------------------------
  */
 
