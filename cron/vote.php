@@ -234,6 +234,13 @@ foreach ($votes as $vote) {
                     ON DUPLICATE KEY UPDATE vote=VALUES(vote)';
             $stmt = $db->prepare($sql);
             foreach ($vote['VoteMember'] as $legislator_vote) {
+                // LIS lists some members who didn't vote (in 513 of 2026's votes, mostly
+                // subcommittees'), without a response, and leaves them out of the tally. There's
+                // nothing to record.
+                if (!isset($legislator_vote['ResponseCode']) || $legislator_vote['ResponseCode'] === '') {
+                    continue;
+                }
+
                 $member_id = \RsMachine\SessionMembers::memberId(
                     $chamber,
                     (int)preg_replace('/[^0-9]/', '', $legislator_vote['MemberNumber'])
@@ -248,7 +255,8 @@ foreach ($votes as $vote) {
                 $stmt->bindValue(':vote_id', $vote_id);
                 $result = $stmt->execute();
                 if ($result === false) {
-                    $log->put('Error: A legislator’s vote could not be inserted into the database.' . $sql, 7);
+                    $log->put('Error: The vote of ' . $member_id . ' in vote ' . $vote['VoteID']
+                        . ' could not be inserted into the database: ' . ($stmt->errorInfo()[2] ?? 'unknown error'), 7);
                 }
             }
         }
