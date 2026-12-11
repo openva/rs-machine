@@ -134,36 +134,17 @@ foreach ($votes as $vote) {
         $chamber = 'senate';
     }
 
-    // Set default tally values
-    $tally = [];
-    $tally['Y'] = 0;
-    $tally['N'] = 0;
-    $tally['X'] = 0;
-
-    // Parse the vote tally string (e.g., "36-Y 1-N 1-X")
-    if (preg_match_all('/(\d+)-([YNX])/', $vote['VoteTally'], $matches)) {
-        for ($i = 0; $i < count($matches[1]); $i++) {
-            $count = $matches[1][$i];
-            $type = $matches[2][$i];
-            $tally[$type] = (int)$count;
-        }
+    // The tally, total, and outcome (see RsMachine\VoteTally). Voice votes and quorum calls have
+    // no tally, so they aren't recorded.
+    $counted = \RsMachine\VoteTally::fromLis($vote);
+    if ($counted === null) {
+        $log->put('Vote ' . $vote['VoteID'] . ' (' . $vote['VoteTally'] . ') has no tally, so it '
+            . 'wasn’t recorded.', 1);
+        continue;
     }
-
-    # Turn the individual counts into a traditional representation of a vote
-    # count.
-    $final_tally = $tally['Y'] . '-' . $tally['N'];
-    if ($tally['X'] > 0) {
-        $final_tally .= '-' . $tally['X'];
-    }
-    $total = $tally['Y'] + $tally['N'] + $tally['X'];
-
-    // This assumption that a simple majority means the bill passed is totally unreasonable
-    if ($tally['Y'] > $tally['N']) {
-        $outcome = 'pass';
-    } else {
-        $outcome = 'fail';
-    }
-    $tally = $final_tally;
+    $tally = $counted['tally'];
+    $total = $counted['total'];
+    $outcome = $counted['outcome'];
 
     # If there's a committee's LIS ID in the vote prefix then figure out the internal committee ID.
     # But LIS often provides a committee ID for floor votes, for no apparent reason.  For this
