@@ -134,6 +134,11 @@ $result = $query($sql);
 # UPDATE BILLS' FULL TEXT WHERE IT'S CURRENTLY BLANK
 # Synchronize the bills table's bill text with the text stored in the bills_full_text table.
 # The latter stores the latest text but, for convenience of querying, we sync it here.
+#
+# Both of these statements use the latest version that has text: bills.php records a new version
+# before full_text.php retrieves its text, and copying that version would blank the bill's text.
+# Many bills have more than one version on the same day, so the latest recorded (the highest ID)
+# breaks the tie, so that both statements always choose the same version.
 ###
 $sql = 'UPDATE bills
 		SET full_text =
@@ -142,7 +147,7 @@ $sql = 'UPDATE bills
 			WHERE
                 bill_id = bills.id AND
                 text IS NOT NULL
-			ORDER BY date_introduced DESC
+			ORDER BY date_introduced DESC, id DESC
 			LIMIT 1)
 		WHERE session_id=' . $session_id . ' AND full_text IS NULL';
 $query($sql);
@@ -158,8 +163,8 @@ $sql = 'UPDATE bills
 		SET full_text =
 			(SELECT text
 			FROM bills_full_text
-			WHERE bill_id = bills.id
-			ORDER BY date_introduced DESC
+			WHERE
+                bill_id = bills.id AND
                 text IS NOT NULL
 			ORDER BY date_introduced DESC, id DESC
 			LIMIT 1)
@@ -413,9 +418,14 @@ $sql = 'SELECT id, tally
 		FROM votes
 		WHERE contested IS NULL';
 $result = $query($sql);
-				SET contested=' . $vote['contested'] . '
-        $query($sql);
+while ($result !== false && ($vote = mysqli_fetch_assoc($result))) {
+    $contested = \RsMachine\VoteContention::score((string) $vote['tally']);
+    if ($contested === null) {
+        $log->put('Cleanup could not score vote ' . $vote['id'] . ', whose tally is "' . $vote['tally']
+            . '".', 4);
+        continue;
     }
+    $query('UPDATE votes SET contested = ' . sprintf('%.2F', $contested) . ' WHERE id = ' . (int) $vote['id']);
 }
 
 ###
