@@ -1,7 +1,8 @@
 <?php
 
-// Don't bother to run this if the General Assembly isn't in session.
-if (IN_SESSION == false) {
+// Don't bother to run this if the General Assembly isn't in session, unless we've been asked to
+// record a past session's votes (run.php --session).
+if (IN_SESSION == false && !defined('SESSION_OVERRIDE')) {
     return \RsMachine\TaskResult::skipped('the General Assembly is not in session');
 }
 
@@ -14,7 +15,7 @@ $import = new Import($log);
 
 # DECLARATIVE FUNCTIONS
 # Run those functions that are necessary prior to loading this specific page.
-$db = new PDO(PDO_DSN, PDO_USERNAME, PDO_PASSWORD, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT));
+$db = new PDO(PDO_DSN, PDO_USERNAME, PDO_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT]);
 
 # COMMITTEE ID TRANSLATION
 $sql = 'SELECT id, lis_id, chamber
@@ -26,7 +27,7 @@ if (($result === false) || ($result->rowCount() == 0)) {
     $log->put('Error: No committees were found in the database, which seems bad.', 9);
     return false;
 }
-$committees = array();
+$committees = [];
 while ($committee = $result->fetch(PDO::FETCH_ASSOC)) {
     $committees[] = $committee;
 }
@@ -38,7 +39,7 @@ while ($committee = $result->fetch(PDO::FETCH_ASSOC)) {
 # many of these instances will be non-recorded votes, but we have code below to skip over
 # those. We only include status updates with an lis_vote_id that's eight characters or less,
 # because longer ones are for subcommittee votes, which aren't includes in votes.csv.
-$empty_votes = array();
+$empty_votes = [];
 $sql = 'SELECT DISTINCT bills_status.lis_vote_id
 		FROM bills_status
 		LEFT JOIN bills
@@ -95,19 +96,17 @@ if (empty($votes)) {
     return false;
 }
 
-// Check if the vote data has changed
+// Check if the vote data has changed. (votes.json is the current session's, so it's no guide to
+// another session's.)
 $votes_hash = hash('sha256', json_encode($votes));
 $votes_file_path = __DIR__ . '/votes.json';
-if (file_exists($votes_file_path)) {
+if (!defined('SESSION_OVERRIDE') && file_exists($votes_file_path)) {
     $cached_votes_hash = hash_file('sha256', $votes_file_path);
     if ($votes_hash === $cached_votes_hash) {
         $log->put('Vote data has not changed.', 2);
         return;
     }
 }
-
-// Cache the vote file
-file_put_contents($votes_file_path, json_encode($votes));
 
 // Each voter's person ID, by LIS member ID (see RsMachine\SessionMembers).
 $session_members = \RsMachine\SessionMembers::lookUp($db, (int) SESSION_ID);
@@ -124,6 +123,10 @@ foreach ($votes as $vote) {
         continue;
     }
 
+    // Each vote's committee is looked up afresh, so that a floor vote doesn't take the committee
+    // of the vote before it.
+    $committee_id = null;
+
     # Get the chamber.
     if ($vote['ChamberCode'] == 'H') {
         $chamber = 'house';
@@ -132,7 +135,7 @@ foreach ($votes as $vote) {
     }
 
     // Set default tally values
-    $tally = array();
+    $tally = [];
     $tally['Y'] = 0;
     $tally['N'] = 0;
     $tally['X'] = 0;
@@ -312,3 +315,11 @@ $sql = 'UPDATE votes
         )
         WHERE votes.bill_id IS NULL';
 $db->exec($sql);
+
+// Cache LIS's list of votes, now that they've been recorded. (Were it cached before then, a run
+// that died partway would leave the rest of the list unrecorded until the list next changed, as
+// happened throughout 2026's session.) Another session's list isn't cached, since votes.json is
+// the current session's.
+if (!defined('SESSION_OVERRIDE')) {
+    file_put_contents($votes_file_path, json_encode($votes));
+}
