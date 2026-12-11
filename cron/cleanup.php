@@ -169,6 +169,8 @@ $sql = 'UPDATE bills
 			FROM bills_full_text
 			WHERE bill_id = bills.id
 			ORDER BY date_introduced DESC
+                text IS NOT NULL
+			ORDER BY date_introduced DESC, id DESC
 			LIMIT 1)
 		WHERE session_id=' . $session_id . '
 		ORDER BY RAND()
@@ -414,62 +416,13 @@ $query($sql);
 ###
 # UPDATE VOTES CONTENTION RANKING
 # Calculate how contested that each vote was, on a 0-1 scale. Zero means that it passed unanimously,
-# while one means that it was a 50/50 vote.
+# while one means that it was a 50/50 vote. The rules are in RsMachine\VoteContention.
 ###
-
-# Generate a listing of every vote that doesn't have a contested rating.
 $sql = 'SELECT id, tally
 		FROM votes
 		WHERE contested IS NULL';
 $result = $query($sql);
-if ($result !== false && mysqli_num_rows($result) > 0) {
-    while ($vote = mysqli_fetch_array($result)) {
-        # If the vote is more than XX-YY (such as XX-YY-ZZ, or XX-YY-ZZ-AA), then we hack off
-        # everything after XX-YY.
-        if (substr_count($vote['tally'], '-') > 1) {
-            # Disassemble the tally and hack off any final bit.
-            $tmp = explode('-', $vote['tally']);
-            $tmp = array_slice($tmp, 0, 2);
-
-            # We get the vote total from adding up the results of the Ys and the Ns. Though the
-            # total number of votes cast is stored in the database, that includes the absentions
-            # and absent votes, which isn't helpful here.
-            $vote['total'] = array_sum($tmp);
-
-            # Put the tally back together.
-            $vote['tally'] = implode('-', $tmp);
-        }
-
-        # If either the first (Ys) or second (Ns) element of that temporary array is a zero, then
-        # we know that this vote wasn't contested at all. Also, we know the same thing if the vote
-        # total is zero. One would think that the first two conditions would obviate the third,
-        # but, oddly, that's not so in practice.
-        if (($tmp[0] == 0) || ($tmp[1] == 0) || ($vote['total'] == 0)) {
-            $vote['contested'] = 0;
-        }
-
-        # If the vote was contested, then proceed to do the math to determine how contested that it
-        # was.
-        else {
-            $tally_parts = array_map('intval', explode('-', $vote['tally']));
-            $vote['contested'] = $tally_parts[0];
-            for ($j = 1; $j < count($tally_parts); $j++) {
-                $vote['contested'] -= $tally_parts[$j];
-            }
-            $vote['contested'] = round((abs($vote['contested']) / $vote['total']), 2);
-
-            # Reverse this number on the 0-1 scale.
-            if ($vote['contested'] < .5) {
-                $vote['contested'] = 1 - $vote['contested'];
-            } elseif ($vote['contested'] > .5) {
-                $vote['contested'] = 0 + (1 - $vote['contested']);
-            }
-        }
-
-        # Update the votes table with this contested rating.
-        $sql = 'UPDATE votes
 				SET contested=' . $vote['contested'] . '
-				WHERE id=' . $vote['id'];
         $query($sql);
     }
 }
