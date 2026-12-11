@@ -27,7 +27,7 @@ $query = static function (string $sql) use ($log, &$failed_statements) {
     if ($result === false && in_array(mysqli_errno($GLOBALS['db']), [2006, 2013], true)) {
         try {
             $db = @mysqli_connect(PDO_SERVER, PDO_USERNAME, PDO_PASSWORD, MYSQL_DATABASE);
-        } catch (mysqli_sql_exception $e) {
+        } catch (mysqli_sql_exception) {
             $db = false;
         }
         if ($db instanceof mysqli) {
@@ -125,19 +125,10 @@ $result = $query($sql);
 ###
 # UPDATE BILLS' OUTCOME FLAG
 # Every bill has a passed/failed flag, used for sweeping DB queries where we only want bills that
-# have passed (or, I suppose, that have failed).
+# have passed (or, I suppose, that have failed). Once the session has adjourned, that includes
+# bills that never got past "introduced."
 ###
 \RsMachine\StatusTranslation::setOutcomes($dbh, (int) $session_id);
-
-// Mark bills as failed if their status is still "introduced" after the session is over. This acts
-// on the session before the one being run, so it's skipped when running against another session
-// (run.php --session), where that could be any session at all.
-if (!defined('SESSION_OVERRIDE') && IN_SESSION == false && time() > strtotime(SESSION_END)) {
-    $sql = 'UPDATE bills
-            SET outcome="failed"
-            WHERE status="introduced" AND session_id = ' . ($session_id - 1);
-    $query($sql);
-}
 
 ###
 # UPDATE BILLS' FULL TEXT WHERE IT'S CURRENTLY BLANK

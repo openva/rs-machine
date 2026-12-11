@@ -14,14 +14,14 @@ require_once __DIR__ . '/../../includes/class.Database.php';
  */
 class StatusTranslationApplyTest extends TestCase
 {
-    private const SESSION_ID = 249;
+    private const int SESSION_ID = 249;
 
     private PDO $dbh;
     private int $bill;
 
     protected function setUp(): void
     {
-        $dbh = @(new Database())->connect();
+        $dbh = @new Database()->connect();
         if (!($dbh instanceof PDO)) {
             $this->markTestSkipped('Database not available');
         }
@@ -320,6 +320,43 @@ class StatusTranslationApplyTest extends TestCase
         $this->assertNull($this->outcome());
     }
 
+    public function testABillStillIntroducedFailsOnceTheSessionAdjourns(): void
+    {
+        $this->session('2026-03-14');
+        $this->dbh->exec('UPDATE bills SET status = "introduced" WHERE id = ' . $this->bill);
+
+        StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID, true, new DateTimeImmutable('2026-03-14'));
+        $this->assertNull($this->outcome());
+
+        StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID, true, new DateTimeImmutable('2026-03-15'));
+        $this->assertSame('failed', $this->outcome());
+
+        // And it isn't cleared on the next run.
+        $this->assertSame(
+            0,
+            StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID, true, new DateTimeImmutable('2026-03-16'))
+        );
+        $this->assertSame('failed', $this->outcome());
+    }
+
+    public function testABillStillIntroducedHasNotFailedWhileTheSessionContinues(): void
+    {
+        // A session with no adjournment date, like a special session that hasn't adjourned.
+        $this->session(null);
+        $this->dbh->exec('UPDATE bills SET status = "introduced", outcome = "failed" WHERE id = ' . $this->bill);
+
+        StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID);
+
+        $this->assertNull($this->outcome());
+    }
+
+    private function session(?string $date_ended): void
+    {
+        $this->dbh->prepare('INSERT INTO sessions (id, year, date_started, date_ended, notes, date_created)
+            VALUES (:id, 2026, "2026-01-14", :date_ended, "", NOW())')
+            ->execute([':id' => self::SESSION_ID, ':date_ended' => $date_ended]);
+    }
+
     private function outcome(): ?string
     {
         $outcome = $this->dbh->query('SELECT outcome FROM bills WHERE id = ' . $this->bill)->fetchColumn();
@@ -354,5 +391,6 @@ class StatusTranslationApplyTest extends TestCase
     {
         $this->dbh->exec('DELETE FROM bills_status WHERE session_id = ' . self::SESSION_ID);
         $this->dbh->exec('DELETE FROM bills WHERE session_id = ' . self::SESSION_ID);
+        $this->dbh->exec('DELETE FROM sessions WHERE id = ' . self::SESSION_ID);
     }
 }

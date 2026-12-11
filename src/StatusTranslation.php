@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace RsMachine;
 
+use DateTimeImmutable;
+use DateTimeInterface;
 use PDO;
 
 /**
@@ -22,7 +24,7 @@ use PDO;
 final class StatusTranslation
 {
     /** An optional chamber prefix, from LIS's CSV history. */
-    private const PREFIX = '(?:(?:House|Senate): )?';
+    private const string PREFIX = '(?:(?:House|Senate): )?';
 
     /**
      * @return array<int, array{0: string, 1: string}> Pairs of [translation, regex].
@@ -145,14 +147,7 @@ final class StatusTranslation
             return false;
         }
         $committee = preg_quote($committee, '/');
-
-        foreach ($later as $other) {
-            if (preg_match('/^' . self::PREFIX . 'Reported from ' . $committee . '(?:\s*$|\s*\(| with | and (?:re)?referred )/i', trim((string) $other)) === 1) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($later, fn($other) => preg_match('/^' . self::PREFIX . 'Reported from ' . $committee . '(?:\s*$|\s*\(| with | and (?:re)?referred )/i', trim((string) $other)) === 1);
     }
 
     /**
@@ -265,22 +260,45 @@ final class StatusTranslation
     }
 
     /** Statuses that mean a bill failed, and that it passed, for bills.outcome. */
-    private const FAILED = ['failed committee', 'failed', 'failed house', 'failed senate', 'vetoed by governor', 'stricken'];
-    private const PASSED = ['signed by governor', 'enacted'];
+    private const array FAILED = ['failed committee', 'failed', 'failed house', 'failed senate', 'vetoed by governor', 'stricken'];
+    private const array PASSED = ['signed by governor', 'enacted'];
 
     /**
      * Set the outcome (bills.outcome, "passed" or "failed") of each of a session's bills whose
      * status says it passed or failed, and, if $clear, clear a "failed" outcome where the status
      * no longer says so (after a committee failure turns out to have been a failed motion, say).
      *
+     * Once the session has adjourned (sessions.date_ended, see SessionPhase), a bill whose status
+     * is still "introduced" failed too. This used to be done by cleanup.php, for the session
+     * before the current one, by subtracting one from its ID, which a special session between them
+     * made the wrong one, and the session just ended wasn't done at all.
+     *
      * Past sessions shouldn't be cleared: a bill still in committee when a session ended failed,
      * and many such bills' outcomes say so, though their statuses don't.
      *
+     * @param DateTimeInterface|null $today The date to judge whether the session has adjourned by
+     *                                      (by default, today).
      * @return int How many bills' outcomes were changed.
      */
-    public static function setOutcomes(PDO $dbh, int $session_id, bool $clear = true): int
-    {
-        $failed = "'" . implode("', '", self::FAILED) . "'";
+    public static function setOutcomes(
+        PDO $dbh,
+        int $session_id,
+        bool $clear = true,
+        ?DateTimeInterface $today = null
+    ): int {
+        $failed_statuses = self::FAILED;
+        $date_ended = $dbh->prepare('SELECT date_ended FROM sessions WHERE id = :session_id');
+        $date_ended->execute([':session_id' => $session_id]);
+        $date_ended = $date_ended->fetchColumn();
+        $phase = SessionPhase::determine(
+            is_string($date_ended) ? $date_ended : null,
+            $today ?? new DateTimeImmutable('today')
+        );
+        if ($phase->phase !== SessionPhase::IN_SESSION) {
+            $failed_statuses[] = 'introduced';
+        }
+
+        $failed = "'" . implode("', '", $failed_statuses) . "'";
         $passed = "'" . implode("', '", self::PASSED) . "'";
         $updates = [
             'outcome = "failed" WHERE status IN (' . $failed . ') AND (outcome IS NULL OR outcome = "passed")',
@@ -372,16 +390,8 @@ final class StatusTranslation
         if (!in_array($entry['translation'], ['passed subcommittee', 'failed subcommittee'], true)) {
             return false;
         }
-        foreach ($history as $other) {
-            if (
-                $other['day'] === $entry['day']
-                && in_array($other['translation'], ['passed committee', 'failed committee'], true)
-            ) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($history, fn($other) => $other['day'] === $entry['day']
+        && in_array($other['translation'], ['passed committee', 'failed committee'], true));
     }
 
     /**
@@ -391,16 +401,8 @@ final class StatusTranslation
      */
     private static function failedSameDay(array $history, string $day, string $committee): bool
     {
-        foreach ($history as $entry) {
-            if (
-                $entry['day'] === $day
-                && $entry['translation'] === 'failed committee'
-                && strcasecmp((string) self::failedIn((string) $entry['status']), $committee) === 0
-            ) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($history, fn($entry) => $entry['day'] === $day
+        && $entry['translation'] === 'failed committee'
+        && strcasecmp((string) self::failedIn((string) $entry['status']), $committee) === 0);
     }
 }
