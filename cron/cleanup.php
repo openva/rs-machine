@@ -379,8 +379,7 @@ $query($sql);
 ###
 # UPDATE BILLS' COPATRON COUNT
 # The bill stores the number of copatrons that it has. Update that number by refreshing it from the
-# bills_copatrons table. We don't bother with limiting it to the current session because, hey, it
-# won't hurt.
+# bills_copatrons table.
 ###
 $sql = 'UPDATE bills
 		SET copatrons =
