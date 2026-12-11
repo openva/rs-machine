@@ -71,6 +71,37 @@ class SessionsTest extends TestCase
         $this->assertNull($session['date_ended']);
     }
 
+    public function testASpecialSessionWithoutAnAdjournmentAdjournsAtItsClosing(): void
+    {
+        // 2026's first special session, which LIS is to close on January 1, 2027.
+        $this->assertNull(Sessions::fromLis($this->sample['20262'], new DateTimeImmutable('2026-12-31'))['date_ended']);
+        $this->assertSame(
+            '2027-01-01',
+            Sessions::fromLis($this->sample['20262'], new DateTimeImmutable('2027-01-01'))['date_ended']
+        );
+        $this->assertSame(
+            '2027-01-01',
+            Sessions::fromLis($this->sample['20262'], new DateTimeImmutable('2027-03-01'))['date_ended']
+        );
+    }
+
+    public function testAnAdjournmentComesBeforeAClosing(): void
+    {
+        // 2021's second special session adjourned months before it closed.
+        $this->assertSame(
+            '2021-11-01',
+            Sessions::fromLis($this->sample['20213'], new DateTimeImmutable('2026-12-11'))['date_ended']
+        );
+    }
+
+    public function testARegularSessionsClosingIsNotItsAdjournment(): void
+    {
+        $session = $this->sample['20271'];
+        $session['SessionEvents'][] = ['DisplayName' => 'Closing', 'ActualDate' => '2027-07-15T00:00:00'];
+
+        $this->assertNull(Sessions::fromLis($session, new DateTimeImmutable('2027-08-01'))['date_ended']);
+    }
+
     public function testCrossoverIsTakenWhenLisHasIt(): void
     {
         $this->assertSame('2024-02-13', Sessions::fromLis($this->sample['20241'])['crossover']);
@@ -202,7 +233,7 @@ class SessionsTest extends TestCase
 
     private function database(): PDO
     {
-        $dbh = @(new Database())->connect();
+        $dbh = @new Database()->connect();
         if (!($dbh instanceof PDO)) {
             $this->markTestSkipped('Database not available');
         }

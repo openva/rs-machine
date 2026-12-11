@@ -260,8 +260,8 @@ final class StatusTranslation
     }
 
     /** Statuses that mean a bill failed, and that it passed, for bills.outcome. */
-    private const array FAILED = ['failed committee', 'failed', 'failed house', 'failed senate', 'vetoed by governor', 'stricken'];
-    private const array PASSED = ['signed by governor', 'enacted'];
+    public const array FAILED = ['failed committee', 'failed', 'failed house', 'failed senate', 'vetoed by governor', 'stricken'];
+    public const array PASSED = ['signed by governor', 'enacted'];
 
     /**
      * Set the outcome (bills.outcome, "passed" or "failed") of each of a session's bills whose

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace RsMachine;
 
+use DateTimeImmutable;
+use DateTimeInterface;
 use PDO;
 
 /**
@@ -17,6 +19,13 @@ use PDO;
  * regular session. LIS's events are matched by their names ("Session Start"), since their types
  * are inconsistent (2026's Adjournment has the type of a Closing).
  *
+ * A session's adjournment (sessions.date_ended) is LIS's Adjournment. LIS records none for some
+ * special sessions, which it keeps open for months, and then closes (2026's first, scheduled to
+ * close on January 1, 2027; 2024's first, closed when the 2026 session began). A special session
+ * without an Adjournment is taken to have adjourned at its Closing, once that has passed. (A
+ * Closing isn't an adjournment: 2021's second special session adjourned on November 1, 2021, and
+ * closed on January 11, 2022. Nor is a regular session's: they all have an Adjournment.)
+ *
  * The website reads which session is current from its settings, not from this table. Its
  * session-update workflow proposes the change, using the IDs in downloads/sessions.json, which the
  * task writes from this table.
@@ -24,7 +33,7 @@ use PDO;
 final class Sessions
 {
     /** The columns published in sessions.json. */
-    public const PUBLISHED = [
+    public const array PUBLISHED = [
         'id', 'lis_id', 'lis_api_id', 'year', 'suffix', 'date_started', 'date_ended', 'crossover',
     ];
 
@@ -33,10 +42,11 @@ final class Sessions
      * can't be one: a code we can't read, or no start date yet.
      *
      * @param array<string,mixed> $session
+     * @param DateTimeInterface|null $today For whether a special session's Closing has passed.
      * @return array{lis_id:string,lis_api_id:int,year:int,suffix:?string,date_started:string,
      *               date_ended:?string,crossover:?string,active:bool}|null
      */
-    public static function fromLis(array $session): ?array
+    public static function fromLis(array $session, ?DateTimeInterface $today = null): ?array
     {
         $code = (string) ($session['SessionCode'] ?? '');
         if (preg_match('/^(\d{4})(\d)$/', $code, $match) !== 1 || !isset($session['SessionID'])) {
@@ -65,7 +75,7 @@ final class Sessions
             'year'         => (int) $match[1],
             'suffix'       => $regular ? null : (string) ($number - 1),
             'date_started' => $events['Session Start'],
-            'date_ended'   => $events['Adjournment'] ?? null,
+            'date_ended'   => $events['Adjournment'] ?? self::closed($events, $regular, $today),
             'crossover'    => $events['Crossover'] ?? null,
             'active'       => ($session['IsActive'] ?? false) === true,
         ];
@@ -219,6 +229,22 @@ final class Sessions
     }
 
     /** "2026-03-14T00:00:00" as "2026-03-14"; null for nothing, or MySQL's zero date. */
+    /**
+     * When a special session closed, if it has.
+     *
+     * @param array<string,string> $events Dates of LIS's events, by name.
+     */
+    private static function closed(array $events, bool $regular, ?DateTimeInterface $today): ?string
+    {
+        $closing = $events['Closing'] ?? null;
+        if ($regular || $closing === null) {
+            return null;
+        }
+        $today = ($today ?? new DateTimeImmutable('today'))->format('Y-m-d');
+
+        return $closing <= $today ? $closing : null;
+    }
+
     private static function date(mixed $value): ?string
     {
         if (!is_string($value) || preg_match('/^(\d{4}-\d{2}-\d{2})/', $value, $match) !== 1) {

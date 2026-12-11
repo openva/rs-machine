@@ -321,6 +321,16 @@ return [
         'comment'  => 'Data integrity checks. Reports problems; does not mutate.',
     ],
 
+    'data_checks' => [
+        'schedule' => '30 5 * * *',
+        'in_all'   => false,
+        'timeout'  => 600,
+        'state'    => ['data-checks.json'],
+        'comment'  => 'Looks for data that can\'t be right (see RsMachine\\DataChecks), and logs what\'s '
+                    . 'changed since the day before. Reports problems; does not mutate. Before the day\'s '
+                    . 'first "all" pass, after the night\'s tasks. Takes about 20 seconds.',
+    ],
+
     'download_pdfs' => [
         'schedule' => '41 2,16 * * *',
         'in_all'   => false,
