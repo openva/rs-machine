@@ -13,21 +13,11 @@
 
 // Create an array of upcoming dates for which there could plausibly be dockets, going out 5 days.
 $date = time();
-$dates = array();
+$dates = [];
 $dates[] = date('Y-m-d', time());
 for ($i = 0; $i < 6; $i++) {
     $date = $date + (60 * 60 * 24);
     $dates[] = date('Y-m-d', $date);
-}
-
-# We start by clearing out the old docket data, since we're replacing it with new
-# data. This is necessary to avoid continuing to list bills that were once on the
-# docket, but are no longer. (If we only ever add new bills, then we have no
-# method of deleting old bills.)
-foreach ($dates as $date) {
-    $sql = 'DELETE FROM dockets
-            WHERE date="' . $date . '"';
-    mysqli_query($GLOBALS['db'], $sql);
 }
 
 // Open the CSV file
@@ -42,15 +32,23 @@ if ($docket_csv === false) {
     return;
 }
 
-// See if it's CSV, or log an error message when there's no docket file (in the off season)
+// See if it's CSV, or log an error message when there's no docket file (in the off season). This
+// reads the header row, so the loop below starts with the first docket entry.
 if (stripos(fgets($docket_csv), 'Doc_date') === false) {
     $log->put('Error: docket.csv does not contain docket records.', $docket_alert_level);
     fclose($docket_csv);
     return;
 }
 
-// Skip the header row
-fgetcsv($docket_csv, escape: '\\');
+// Clear out these dates' docket data, since we're replacing it, so that bills taken off a docket
+// stop being listed. Only now that the file is known to have dockets: when LIS has none (early in
+// a session, the runner deletes the local copy), the stored dockets are kept, rather than emptied
+// until the file returns.
+foreach ($dates as $date) {
+    $sql = 'DELETE FROM dockets
+            WHERE date="' . $date . '"';
+    mysqli_query($GLOBALS['db'], $sql);
+}
 
 // Process each row in the CSV file
 $errors = false;
