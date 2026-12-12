@@ -8,6 +8,8 @@ mkdir -p includes
 
 # Preserve local files before wiping includes.
 backup_dir="/tmp/rs-machine"
+# Emptied each time, so that nothing preserved by an earlier run is restored again.
+rm -Rf "$backup_dir"
 mkdir -p "$backup_dir"
 if [ -d includes ] && [ -n "$(ls -A includes 2>/dev/null)" ]; then
     # Always preserve settings.local.inc.php if it exists
@@ -15,17 +17,16 @@ if [ -d includes ] && [ -n "$(ls -A includes 2>/dev/null)" ]; then
         cp "includes/settings.local.inc.php" "$backup_dir"/
     fi
 
-    # Preserve locally modified class.*.php files (newer than the modal timestamp).
-    mapfile -t mtimes < <(find includes -type f -name '*.php' -printf '%T@\n' 2>/dev/null | awk '{printf "%.0f\n",$1}' )
-    if [ "${#mtimes[@]}" -gt 0 ]; then
-        modal_ts=$(printf "%s\n" "${mtimes[@]}" | sort | uniq -c | sort -nr | head -n1 | awk '{print $2}')
-        while IFS= read -r file; do
-            ts=$(stat -c %Y "$file" 2>/dev/null || stat -f %m "$file" 2>/dev/null || echo 0)
-            if [ "$ts" -gt "$modal_ts" ]; then
-                cp "$file" "$backup_dir"/
-            fi
-        done < <(find includes -type f -name 'class.*.php' 2>/dev/null)
-    fi
+    # Preserve class.*.php files modified by hand: those that differ from the richmondsunlight.com
+    # checkout they were copied from (before it's updated, below).
+    for file in includes/class.*.php; do
+        [ -f "$file" ] || continue
+        source_file="richmondsunlight.com/htdocs/includes/$(basename "$file")"
+        if [ -f "$source_file" ] && ! cmp -s "$file" "$source_file"; then
+            echo "Keeping $file, which differs from richmondsunlight.com's." >&2
+            cp "$file" "$backup_dir"/
+        fi
+    done
 fi
 
 # Get all functions from the main repo (clone or update to avoid wasteful downloads)
