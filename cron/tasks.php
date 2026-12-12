@@ -168,6 +168,17 @@ return [
                     . 'season.',
     ],
 
+    'house_dockets' => [
+        'schedule' => '39 6-15,19 * * *',
+        'in_all'   => false,
+        'timeout'  => 900,
+        'comment'  => 'The House\'s committees\' dockets, read from the agendas on its website that '
+                    . 'LIS\'s schedule links to (see cron/tasks/house_dockets.php), since LIS publishes '
+                    . 'only the Senate\'s. Hourly through the committees\' day, and once in the '
+                    . 'evening, for the next morning\'s. About 70 pages a run at most, a second apart. '
+                    . 'It skips itself outside the legislative season.',
+    ],
+
     'meetings' => [
         'schedule' => '3,33 6-23 * * *',
         'in_all'   => false,

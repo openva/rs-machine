@@ -57,52 +57,24 @@ class HistoryRefreshAgendaTest extends TestCase
         $this->assertSame([990001], $this->agenda());
     }
 
-    public function testBillsAwaitingAHouseCommitteeThatMeetsToday(): void
+    /**
+     * The House's dockets are stored under committees and subcommittees (see HouseDockets).
+     */
+    public function testBillsOnTodaysHouseDockets(): void
     {
-        $meets = $this->committee('house');
-        $doesNot = $this->committee('house');
-        $this->meeting(self::TODAY, $meets);
-        $this->meeting('2026-02-11', $doesNot);
-        $this->bill(990001, 'in committee', $meets);
-        $this->bill(990002, 'in subcommittee', $meets);
-        $this->bill(990003, 'in committee', $doesNot);
+        $committee = $this->committee('house');
+        $this->docket(self::TODAY, $committee, $this->bill(990001, 'in committee'));
+        $this->docket(self::TODAY, $this->committee('house', $committee), $this->bill(990002, 'in subcommittee'));
 
         $this->assertSame([990001, 990002], $this->agenda());
     }
 
     /**
-     * Bills that have left the committee, and those failed in it, aren't awaiting it.
+     * Only the bills on a docket: not every bill in a committee that meets today.
      */
-    public function testNotBillsThatHaveLeftTheCommittee(): void
+    public function testNotBillsInACommitteeThatMeetsTodayWithoutADocket(): void
     {
         $committee = $this->committee('house');
-        $this->meeting(self::TODAY, $committee);
-        $this->bill(990001, 'passed committee', $committee);
-        $this->bill(990002, 'failed committee', $committee);
-        $this->bill(990003, 'passed house', $committee);
-
-        $this->assertSame([990001], $this->agenda());
-    }
-
-    /**
-     * A subcommittee's meeting is stored under the subcommittee, but bills belong to the full
-     * committee.
-     */
-    public function testASubcommitteesMeetingCountsForItsCommitteesBills(): void
-    {
-        $committee = $this->committee('house');
-        $this->meeting(self::TODAY, $this->committee('house', $committee));
-        $this->bill(990001, 'in subcommittee', $committee);
-
-        $this->assertSame([990001], $this->agenda());
-    }
-
-    /**
-     * The Senate has dockets, which are more precise.
-     */
-    public function testNotBillsAwaitingASenateCommitteeThatMeetsToday(): void
-    {
-        $committee = $this->committee('senate');
         $this->meeting(self::TODAY, $committee);
         $this->bill(990001, 'in committee', $committee);
 
@@ -111,12 +83,10 @@ class HistoryRefreshAgendaTest extends TestCase
 
     public function testEachBillOnce(): void
     {
-        $house = $this->committee('house');
-        $senate = $this->committee('senate');
-        $this->meeting(self::TODAY, $house);
-        $this->meeting(self::TODAY, $this->committee('house', $house));
-        $bill = $this->bill(990001, 'in committee', $house);
-        $this->docket(self::TODAY, $senate, $bill);
+        $committee = $this->committee('house');
+        $bill = $this->bill(990001, 'in subcommittee', $committee);
+        $this->docket(self::TODAY, $committee, $bill);
+        $this->docket(self::TODAY, $this->committee('house', $committee), $bill);
 
         $this->assertSame([990001], $this->agenda());
     }

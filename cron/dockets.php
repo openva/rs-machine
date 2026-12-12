@@ -4,7 +4,8 @@
 # Retrieve and Store Dockets
 #
 # PURPOSE
-# Retrieves the dockets from every planned meeting of the Senate and stores them.
+# Retrieves the dockets from every planned meeting of the Senate and stores them. (LIS publishes
+# none of the House's, which cron/tasks/house_dockets.php stores.)
 #
 # NOTES
 # None.
@@ -43,10 +44,13 @@ if (stripos(fgets($docket_csv), 'Doc_date') === false) {
 // Clear out these dates' docket data, since we're replacing it, so that bills taken off a docket
 // stop being listed. Only now that the file is known to have dockets: when LIS has none (early in
 // a session, the runner deletes the local copy), the stored dockets are kept, rather than emptied
-// until the file returns.
+// until the file returns. The House's dockets, which aren't in the file (see
+// cron/tasks/house_dockets.php), are left alone.
 foreach ($dates as $date) {
     $sql = 'DELETE FROM dockets
-            WHERE date="' . $date . '"';
+            WHERE
+                date="' . $date . '" AND
+                committee_id NOT IN (SELECT id FROM committees WHERE chamber="house")';
     mysqli_query($GLOBALS['db'], $sql);
 }
 
