@@ -84,12 +84,12 @@ foreach ($bills as $bill) {
     $prompt = $bill['catch_line'] . "\n\n" . $bill['summary'];
 
     /*
-     * A mini reasoning model, at a fraction of gpt-4o's price. Its reasoning is billed as output,
-     * and tagging needs little of it.
+     * A reasoning model, which OpenAI named to replace gpt-5-mini (shut down December 11, 2026). Its
+     * reasoning is billed as output, and tagging needs none. (It doesn't accept "minimal".)
      */
     $data = [
-        'model' => 'gpt-5-mini',
-        'reasoning_effort' => 'minimal',
+        'model' => 'gpt-6.1-terra',
+        'reasoning_effort' => 'none',
         'messages' => [
             ['role' => 'system', 'content' => $role],
             ['role' => 'user', 'content' => 'Please provide tags for the following bill: ' . $prompt]

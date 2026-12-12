@@ -74,10 +74,10 @@ $ask_model = function (string $text) use (&$curl, &$openai_paused, $model_availa
         ]);
     }
 
-    // A mini reasoning model, at a fraction of gpt-4o's price. Its reasoning is billed as output,
-    // so it's kept low, which is enough to pick out names.
+    // A reasoning model, which OpenAI named to replace gpt-5-mini (shut down December 11, 2026). Its
+    // reasoning is billed as output, so it's kept low, which is enough to pick out names.
     curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode([
-        'model' => 'gpt-5-mini',
+        'model' => 'gpt-6.1-terra',
         'reasoning_effort' => 'low',
         'messages' => [
             ['role' => 'system', 'content' => $role],
