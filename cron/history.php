@@ -6,7 +6,7 @@
  *
  * A bill's history is fetched when LIS's status for it changes, and also, about once a day, when
  * it hasn't, because many events don't change the status (see RsMachine\HistoryRefresh): every 20
- * minutes for the bills on a committee's docket today, and about once a day for the rest.
+ * minutes for the bills being acted on in committee today, and about once a day for the rest.
  *
  * The bills whose history changed then have their statuses and outcomes translated from it right
  * away (see RsMachine\StatusTranslation), rather than waiting for cleanup.php's hourly run.
@@ -106,17 +106,13 @@ $changedLisIds = array_values(array_intersect($changedLisIds, array_keys($billsB
 $fetchedFile = __DIR__ . '/bill-history-fetched.json';
 $lastFetched = StateFile::load($fetchedFile);
 
-// Refetch the bills on a committee's docket today, whose events (a subcommittee's recommendation,
-// say) often don't change their status, every 20 minutes. Only the Senate's dockets are in LIS.
-$stmt = $pdo->prepare('SELECT DISTINCT bills.lis_id
-    FROM dockets
-    JOIN bills ON bills.id = dockets.bill_id
-    WHERE dockets.date = ? AND bills.session_id = ? AND bills.lis_id IS NOT NULL');
-$stmt->execute([date('Y-m-d'), SESSION_ID]);
+// Refetch the bills being acted on today, whose events (a subcommittee's recommendation, say) often
+// don't change their status, every 20 minutes: those on a Senate committee's docket, and those
+// awaiting a House committee that meets today.
 $todayLisIds = HistoryRefresh::dueToday(
     $lastFetched,
     array_diff(
-        array_intersect(array_map(intval(...), $stmt->fetchAll(PDO::FETCH_COLUMN)), array_keys($billsByLisId)),
+        array_intersect(HistoryRefresh::onTodaysAgenda($pdo, SESSION_ID, date('Y-m-d')), array_keys($billsByLisId)),
         $changedLisIds
     ),
     time()
@@ -196,5 +192,5 @@ if ($updatedBillIds !== []) {
 }
 
 $log->put('Fetched the history of ' . count($changedLisIds) . ' bills whose status changed, '
-    . count($todayLisIds) . ' on today’s dockets, and ' . count($refreshLisIds) . ' others; '
+    . count($todayLisIds) . ' on today’s agenda, and ' . count($refreshLisIds) . ' others; '
     . count($updatedBillIds) . ' were updated, with ' . $translated . ' entries translated.', 2);

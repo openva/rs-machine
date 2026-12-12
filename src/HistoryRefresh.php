@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace RsMachine;
 
+use PDO;
+
 /**
  * Which bills' histories to fetch again, though LIS's status for them hasn't changed.
  *
@@ -13,8 +15,8 @@ namespace RsMachine;
  * also fetches a few bills' histories, those fetched longest ago, which covers every bill about
  * once a day.
  *
- * The bills being acted on today, those on a committee's docket, are the ones whose events matter
- * most, so they're refetched every 20 minutes (see dueToday()).
+ * The bills being acted on today are the ones whose events matter most, so they're refetched every
+ * 20 minutes (see onTodaysAgenda() and dueToday()).
  */
 final class HistoryRefresh
 {
@@ -42,6 +44,16 @@ final class HistoryRefresh
     public const int TODAY_PER_RUN = 250;
 
     /**
+     * The statuses of a bill that a committee may still act on. "passed committee" is among them
+     * because a bill reported and referred to another committee ("Reported from Labor and Commerce
+     * and referred to Appropriations") keeps that status while it waits for the second.
+     */
+    public const array AWAITING_COMMITTEE = [
+        'introduced', 'in committee', 'in subcommittee', 'passed subcommittee', 'failed subcommittee',
+        'passed committee',
+    ];
+
+    /**
      * The bills to refetch: those fetched longest ago, never-fetched first, of those older than
      * the maximum age.
      *
@@ -66,6 +78,51 @@ final class HistoryRefresh
         asort($due);
 
         return array_slice(array_keys($due), 0, max(0, $limit));
+    }
+
+    /**
+     * The bills being acted on today, by LIS legislation ID: those on a committee's docket (the
+     * Senate's, since the House publishes none through LIS), and those awaiting a House committee
+     * that meets today, or one of whose subcommittees does.
+     *
+     * The House's are an approximation, broader than a docket: all of a committee's bills, not
+     * only those it takes up. Subcommittees' meetings are stored under the subcommittee, but a
+     * bill's committee (bills.last_committee_id) is always a full committee, so a subcommittee's
+     * meeting counts for all of its committee's bills.
+     *
+     * @param string $date The date in Virginia, e.g. "2026-02-10" (the database's own clock is
+     *                     UTC).
+     * @return int[]
+     */
+    public static function onTodaysAgenda(PDO $dbh, int $session_id, string $date): array
+    {
+        $awaiting = [];
+        foreach (self::AWAITING_COMMITTEE as $i => $status) {
+            $awaiting[':status' . $i] = $status;
+        }
+
+        $stmt = $dbh->prepare('SELECT bills.lis_id
+            FROM dockets
+            JOIN bills ON bills.id = dockets.bill_id
+            WHERE dockets.date = :docket_date AND bills.session_id = :docket_session
+                AND bills.lis_id IS NOT NULL
+            UNION
+            SELECT bills.lis_id
+            FROM meetings
+            JOIN committees ON committees.id = meetings.committee_id
+            JOIN bills ON bills.last_committee_id = IFNULL(committees.parent_id, committees.id)
+            WHERE meetings.date = :meeting_date AND committees.chamber = "house"
+                AND bills.session_id = :meeting_session AND bills.lis_id IS NOT NULL
+                AND bills.status IN (' . implode(', ', array_keys($awaiting)) . ')');
+        $stmt->execute([
+            ':docket_date' => $date,
+            ':docket_session' => $session_id,
+            ':meeting_date' => $date,
+            ':meeting_session' => $session_id,
+            ...$awaiting,
+        ]);
+
+        return array_map(intval(...), $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
     /**
