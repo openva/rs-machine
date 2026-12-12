@@ -226,7 +226,9 @@ an update. `run.php` is CLI-only.
 - Only bills with changed statuses trigger LIS API calls for full history
 - This dramatically reduces API load and improves performance (see commit [79c3137](https://github.com/openva/rs-machine/commit/79c3137))
 - Many events don't change a bill's status (a subcommittee's recommendation, say), so each run also
-  refetches the 40 bills fetched longest ago, covering every bill about once a day. When each was
+  refetches the 40 bills fetched longest ago, covering every bill about once a day, and every 20
+  minutes, the bills on a committee's docket today (`dockets`, from DOCKET.CSV, which has only the
+  Senate's). When each was
   last fetched is in `cron/bill-history-fetched.json`; the rules are in `RsMachine\HistoryRefresh`
 - A changed bill that isn't in the database yet (LIS's API lists bills hours before BILLS.CSV does)
   is left out of `bill-statuses.json`, so its history is fetched once bills.php adds it

@@ -5,7 +5,8 @@
  * session.
  *
  * A bill's history is fetched when LIS's status for it changes, and also, about once a day, when
- * it hasn't, because many events don't change the status (see RsMachine\HistoryRefresh).
+ * it hasn't, because many events don't change the status (see RsMachine\HistoryRefresh): every 20
+ * minutes for the bills on a committee's docket today, and about once a day for the rest.
  *
  * The bills whose history changed then have their statuses and outcomes translated from it right
  * away (see RsMachine\StatusTranslation), rather than waiting for cleanup.php's hourly run.
@@ -102,12 +103,29 @@ if ($unmatched !== []) {
 }
 $changedLisIds = array_values(array_intersect($changedLisIds, array_keys($billsByLisId)));
 
-// Also refetch a few bills whose status hasn't changed, those fetched longest ago.
 $fetchedFile = __DIR__ . '/bill-history-fetched.json';
 $lastFetched = StateFile::load($fetchedFile);
+
+// Refetch the bills on a committee's docket today, whose events (a subcommittee's recommendation,
+// say) often don't change their status, every 20 minutes. Only the Senate's dockets are in LIS.
+$stmt = $pdo->prepare('SELECT DISTINCT bills.lis_id
+    FROM dockets
+    JOIN bills ON bills.id = dockets.bill_id
+    WHERE dockets.date = ? AND bills.session_id = ? AND bills.lis_id IS NOT NULL');
+$stmt->execute([date('Y-m-d'), SESSION_ID]);
+$todayLisIds = HistoryRefresh::dueToday(
+    $lastFetched,
+    array_diff(
+        array_intersect(array_map(intval(...), $stmt->fetchAll(PDO::FETCH_COLUMN)), array_keys($billsByLisId)),
+        $changedLisIds
+    ),
+    time()
+);
+
+// And a few other bills whose status hasn't changed, those fetched longest ago.
 $refreshLisIds = HistoryRefresh::due(
     $lastFetched,
-    array_diff(array_keys($billsByLisId), $changedLisIds),
+    array_diff(array_keys($billsByLisId), $changedLisIds, $todayLisIds),
     time()
 );
 
@@ -118,7 +136,7 @@ $failedLisIds = [];
 
 // Get each bill's status history.
 $changed = array_flip($changedLisIds);
-foreach (array_merge($changedLisIds, $refreshLisIds) as $lisId) {
+foreach (array_merge($changedLisIds, $todayLisIds, $refreshLisIds) as $lisId) {
     $bill = $billsByLisId[$lisId];
 
     // Get this bill's status history from the LIS API.
@@ -177,6 +195,6 @@ if ($updatedBillIds !== []) {
     BillCache::forget($mc, $updatedBillIds);
 }
 
-$log->put('Fetched the history of ' . count($changedLisIds) . ' bills whose status changed and '
-    . count($refreshLisIds) . ' whose status didn’t; ' . count($updatedBillIds) . ' were updated, '
-    . 'with ' . $translated . ' entries translated.', 2);
+$log->put('Fetched the history of ' . count($changedLisIds) . ' bills whose status changed, '
+    . count($todayLisIds) . ' on today’s dockets, and ' . count($refreshLisIds) . ' others; '
+    . count($updatedBillIds) . ' were updated, with ' . $translated . ' entries translated.', 2);

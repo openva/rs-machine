@@ -9,7 +9,7 @@ use RsMachine\StateFile;
  */
 class HistoryRefreshTest extends TestCase
 {
-    private const NOW = 1_800_000_000;
+    private const int NOW = 1_800_000_000;
 
     public function testNeverFetchedBillsComeFirst(): void
     {
@@ -44,6 +44,44 @@ class HistoryRefreshTest extends TestCase
     public function testOnlyCandidates(): void
     {
         $this->assertSame([2], HistoryRefresh::due([], [2], self::NOW));
+    }
+
+    /**
+     * A bill on today's docket fetched more than about 20 minutes ago is due; one fetched on the
+     * previous run, 10 minutes ago, isn't.
+     */
+    public function testTodaysBillsAreRefetchedEveryOtherRun(): void
+    {
+        $lastFetched = [101 => self::NOW - 600, 102 => self::NOW - 1_200, 103 => self::NOW - 3_600];
+
+        $this->assertSame([103, 102], HistoryRefresh::dueToday($lastFetched, [101, 102, 103], self::NOW));
+    }
+
+    /**
+     * Runs start some seconds apart from one 10-minute mark to the next, so a bill fetched a few
+     * seconds later in its run than the next run's start is due all the same.
+     */
+    public function testTodaysBillsAreDueDespiteRunsStartingLate(): void
+    {
+        $lastFetched = [101 => self::NOW - 1_195];
+
+        $this->assertSame([101], HistoryRefresh::dueToday($lastFetched, [101], self::NOW));
+    }
+
+    public function testTodaysBillsNeverFetchedComeFirst(): void
+    {
+        $this->assertSame(
+            [102, 101],
+            HistoryRefresh::dueToday([101 => self::NOW - 5_000], [101, 102], self::NOW)
+        );
+    }
+
+    public function testNoMoreOfTodaysBillsThanTheLimit(): void
+    {
+        $this->assertCount(
+            HistoryRefresh::TODAY_PER_RUN,
+            HistoryRefresh::dueToday([], range(1, HistoryRefresh::TODAY_PER_RUN + 10), self::NOW)
+        );
     }
 
     public function testSavesAndLoadsOnlyTheBillsKept(): void
