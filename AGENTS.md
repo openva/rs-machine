@@ -279,6 +279,11 @@ an update. `run.php` is CLI-only.
   contains `?`, [cron/bills.php](cron/bills.php) retrieves the intact title from the LIS API via
   `RsMachine\CatchLineRepair`, accepting it only if it equals the CSV's title with its non-ASCII
   characters masked as `?`.
+- **Catch lines are stored as plain text** ("enforcement & regulation"), made so by the website's
+  `Import::plain_catch_line()`, which removes markup and decodes entities. They were stored as HTML
+  ("&amp;") from 2024 until December 2026, and a few earlier ones had markup (italicized titles);
+  [utilities/plain_catch_lines.php](utilities/plain_catch_lines.php) converted them. Escape them
+  wherever they're put in HTML.
 
 **5. Data Flow**
 ```

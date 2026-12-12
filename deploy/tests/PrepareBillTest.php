@@ -16,18 +16,18 @@ require_once __DIR__ . '/../../includes/class.Log.php';
 class PrepareBillTest extends TestCase
 {
     /** HB1 of 2020, a real row of BILLS.CSV. */
-    private const HB1 = '"HB1","Absentee voting; no excuse required.","H208","Herring","H22","Committee    Referral Pending",'
+    private const string HB1 = '"HB1","Absentee voting; no excuse required.","H208","Herring","H22","Committee    Referral Pending",'
         . '"11/18/19","","","","","","","","N","N","N","N","N","N","N","N","HB1","11/18/19","","","","","","","",'
         . '"","","","H2201","","","","","11/18/19","H2201"';
 
     private function prepare(array $row)
     {
-        return (new Import(new class extends Log {
+        return new Import(new class extends Log {
             public function put($message, $level = 3)
             {
                 return true;
             }
-        }))->prepare_bill($row);
+        })->prepare_bill($row);
     }
 
     /**
@@ -118,13 +118,14 @@ class PrepareBillTest extends TestCase
     }
 
     /**
-     * The catch line is read as Windows-1252, and anything but text is removed.
+     * The catch line is read as Windows-1252, and stored as plain text: markup is removed, and an
+     * ampersand is left as it is.
      */
     public function testTheCatchLineIsCleaned(): void
     {
-        $bill = $this->prepare($this->row([1 => "Governor\x92s powers; <script>alert(1)</script><b>limits</b>."]));
+        $bill = $this->prepare($this->row([1 => "Governor\x92s powers & duties; <script>alert(1)</script><b>limits</b>."]));
 
-        $this->assertSame('Governor’s powers; <b>limits</b>.', $bill['catch_line']);
+        $this->assertSame('Governor’s powers & duties; limits.', $bill['catch_line']);
     }
 
     public function testAnEmptyRowIsNoBill(): void

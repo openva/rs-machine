@@ -12,11 +12,11 @@ $log = new Log();
  * Build a map of bill number => legislation ID for the current session, using the provided
  * $api_session_id. This uses the public LIS endpoints and stores the results in $bill_ids_map.
  */
-$bill_ids_map = array();
-$lis_headers = array(
+$bill_ids_map = [];
+$lis_headers = [
     'Content-Type: application/json',
     'WebAPIKey: ' . LIS_KEY,
-);
+];
 
 if (!empty($session_api_id)) {
     $lis_bills = curl_init('https://lis.virginia.gov/Legislation/api/GetLegislationIdsListAsync');
@@ -27,7 +27,7 @@ if (!empty($session_api_id)) {
     curl_setopt(
         $lis_bills,
         CURLOPT_POSTFIELDS,
-        json_encode(array('sessionId' => (int) $session_api_id))
+        json_encode(['sessionId' => (int) $session_api_id])
     );
 
     $bills_response = curl_exec($lis_bills);
@@ -80,13 +80,13 @@ if (file_exists($hash_path)) {
     if ($hashes !== false) {
         $hashes = unserialize($hashes);
     } else {
-        $hashes = array();
+        $hashes = [];
     }
 } else {
     if (!file_exists(__DIR__ . '/hashes/')) {
         mkdir(__DIR__ . '/hashes');
     }
-    $hashes = array();
+    $hashes = [];
 }
 
 /*
@@ -103,8 +103,8 @@ if (MEMCACHED_SERVER != '' && class_exists('Memcached')) {
  * of those legislators in the system. Build up a list of them to provide a list of missing
  * legislators, and missing bills.
  */
-$missing_legislators = array();
-$missing_bills = array();
+$missing_legislators = [];
+$missing_bills = [];
 
 /*
  * Step through each row in the CSV, one by one.
@@ -159,8 +159,7 @@ foreach ($bills as $bill) {
             );
 
             if ($repaired !== null) {
-                $purifier = new HTMLPurifier();
-                $bill['catch_line'] = trim($purifier->purify($repaired));
+                $bill['catch_line'] = Import::plain_catch_line($repaired);
             } else {
                 $log->put('The LIS API has no title matching the catch line of '
                     . strtoupper($bill['number']) . ' (“' . $bill['catch_line'] . '”), so the '
