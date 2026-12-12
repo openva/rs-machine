@@ -3,7 +3,7 @@
 /**
  * PORTFOLIO EMAIL
  *
- * Each morning of the legislative season, emails each Photosynthesis user whose portfolios are set
+ * Each evening of the legislative season, emails each Photosynthesis user whose portfolios are set
  * to send email (notify = "daily") what happened to their bills since their last message. The work
  * is PortfolioDigest::run()'s, in includes/ (from richmondsunlight.com; see its
  * docs/portfolios.md). This replaces cron/ps_send_emails.php, which was never scheduled.
@@ -44,7 +44,7 @@ return function (TaskContext $ctx): TaskResult {
     $options = [];
     if ($mode === 'allowlist') {
         $ids = defined('PORTFOLIO_EMAIL_ALLOWLIST') ? (string) PORTFOLIO_EMAIL_ALLOWLIST : '';
-        $options['only'] = array_values(array_filter(array_map('intval', explode(',', $ids))));
+        $options['only'] = array_values(array_filter(array_map(intval(...), explode(',', $ids))));
         if (count($options['only']) === 0) {
             return TaskResult::skipped('PORTFOLIO_EMAIL is allowlist, but PORTFOLIO_EMAIL_ALLOWLIST is empty');
         }

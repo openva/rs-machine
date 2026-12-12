@@ -163,7 +163,7 @@ The scripts are:
 - Logs: [log_prune.php](cron/log_prune.php) (trims the `logs` table), [tasks/log_rotate.php](cron/tasks/log_rotate.php) (archives `logs/site.log`)
 - Media: [download_pdfs.php](cron/download_pdfs.php), and [start_video_processor.php](cron/start_video_processor.php), which launches a video processor when there's new House or Senate video or pending work
 - Places: [update_places.php](cron/update_places.php) (run by the crontab, not the runner)
-- Photosynthesis: [tasks/photosynthesis.php](cron/tasks/photosynthesis.php) (fills smart portfolios), [tasks/portfolio_email.php](cron/tasks/portfolio_email.php) (each morning's email to users about their portfolios' bills; `PORTFOLIO_EMAIL` decides whether it sends, or only logs what it would send)
+- Photosynthesis: [tasks/photosynthesis.php](cron/tasks/photosynthesis.php) (fills smart portfolios), [tasks/portfolio_email.php](cron/tasks/portfolio_email.php) (each evening's email to users about their portfolios' bills; `PORTFOLIO_EMAIL` decides whether it sends, or only logs what it would send)
 
 **2. Task Runner ([cron/run.php](cron/run.php) + [cron/tasks.php](cron/tasks.php))**
 

@@ -282,14 +282,15 @@ return [
     ],
 
     'portfolio_email' => [
-        'schedule' => '27 7 * * *',
+        'schedule' => '30 19 * * *',
         'in_all'   => false,
         'timeout'  => 900,
         'comment'  => 'Emails Photosynthesis users what happened to their bills since their last '
-                    . 'message (see cron/tasks/portfolio_email.php). Each morning, after the night\'s '
-                    . 'and the first morning runs of history have recorded the previous day\'s actions; '
-                    . 'it skips itself outside the legislative season. PORTFOLIO_EMAIL decides whether '
-                    . 'it sends, or only logs what it would send.',
+                    . 'message (see cron/tasks/portfolio_email.php). Each evening, by when history has '
+                    . 'recorded nearly all of the day\'s actions (98% of 2026\'s same-day entries were '
+                    . 'in by 7:30), and after the 7:01 "all" pass has refilled smart portfolios; what '
+                    . 'comes later goes in the next evening\'s. It skips itself outside the legislative '
+                    . 'season. PORTFOLIO_EMAIL decides whether it sends, or only logs what it would send.',
     ],
 
     /*
