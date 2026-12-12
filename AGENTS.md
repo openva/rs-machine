@@ -381,8 +381,12 @@ Chapter" enacts a bill (not a resolution, since constitutional amendments get ch
 unless the governor's signature was recorded. `apply()` translates every entry on every run, not
 only those without a translation, so a change to the rules corrects what's stored (the importer
 before it translated "Bill text as passed House and Senate", which records no action, as "passed
-house"). `setOutcomes()` sets bills' outcomes (`bills.outcome`) from their statuses, and once a
+house"). A bill with no translated entry is "introduced".
+`setOutcomes()` sets bills' outcomes (`bills.outcome`) from their statuses, and once a
 session has adjourned (`sessions.date_ended`), fails the bills still at "introduced."
+[cron/history.php](cron/history.php) also applies both to the bills whose history it just stored,
+given their IDs, so a new status reaches the website within 10 minutes; cleanup.php's hourly run
+over the whole session catches anything missed.
 [utilities/translate_statuses.php](utilities/translate_statuses.php) applies them to past
 sessions, which cleanup.php doesn't revisit, setting outcomes but not clearing them (a bill left in
 committee when a session ended failed, though its status doesn't say so). `WebsiteArchiving` and `WaybackMachine` are

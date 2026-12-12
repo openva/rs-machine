@@ -196,19 +196,30 @@ final class StatusTranslation
      * sometimes reprinted months after a bill became law (SB200, 2006), and subcommittee
      * assignments as "assigned to subcommittee", which isn't a status.
      *
+     * A bill with no translated entry is "introduced". (cleanup.php did this after translating, so
+     * that every hour, each such bill's status was cleared here and set again there.)
+     *
+     * @param int[]|null $bill_ids Only these of the session's bills (by default, all of them), as
+     *                             history.php does for the bills whose history it just stored.
      * @return int How many history entries' translations were changed.
      */
-    public static function apply(PDO $dbh, int $session_id): int
+    public static function apply(PDO $dbh, int $session_id, ?array $bill_ids = null): int
     {
+        [$only, $params] = self::onlyBills($bill_ids);
+        if ($only === null) {
+            return 0;
+        }
+        $params[':session_id'] = $session_id;
+
         $select = $dbh->prepare(
             'SELECT bills_status.id, bills_status.bill_id, bills.number, DATE(bills_status.date) AS day,
                 bills_status.status, bills_status.translation
             FROM bills_status
             JOIN bills ON bills.id = bills_status.bill_id
-            WHERE bills_status.session_id = :session_id
+            WHERE bills_status.session_id = :session_id' . $only . '
             ORDER BY bills_status.bill_id, bills_status.date, bills_status.id'
         );
-        $select->execute([':session_id' => $session_id]);
+        $select->execute($params);
         $rows = $select->fetchAll(PDO::FETCH_ASSOC);
 
         // Each bill's history entries, by day, in order.
@@ -243,17 +254,15 @@ final class StatusTranslation
             $histories[$row['bill_id']][] = $row;
         }
 
-        $bills = $dbh->prepare('SELECT id, status FROM bills WHERE session_id = :session_id');
-        $bills->execute([':session_id' => $session_id]);
+        $bills = $dbh->prepare('SELECT id, status FROM bills WHERE session_id = :session_id' . $only);
+        $bills->execute($params);
         $set = $dbh->prepare('UPDATE bills SET status = :status WHERE id = :id');
         foreach ($bills->fetchAll(PDO::FETCH_ASSOC) as $bill) {
-            $status = self::statusOf($histories[$bill['id']] ?? []);
+            $status = self::statusOf($histories[$bill['id']] ?? []) ?? 'introduced';
             if ($status === $bill['status']) {
                 continue;
             }
-            $set->bindValue(':status', $status, $status === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
-            $set->bindValue(':id', (int) $bill['id'], PDO::PARAM_INT);
-            $set->execute();
+            $set->execute([':status' => $status, ':id' => (int) $bill['id']]);
         }
 
         return $changed;
@@ -278,14 +287,22 @@ final class StatusTranslation
      *
      * @param DateTimeInterface|null $today The date to judge whether the session has adjourned by
      *                                      (by default, today).
+     * @param int[]|null $bill_ids Only these of the session's bills (by default, all of them).
      * @return int How many bills' outcomes were changed.
      */
     public static function setOutcomes(
         PDO $dbh,
         int $session_id,
         bool $clear = true,
-        ?DateTimeInterface $today = null
+        ?DateTimeInterface $today = null,
+        ?array $bill_ids = null
     ): int {
+        [$only, $params] = self::onlyBills($bill_ids);
+        if ($only === null) {
+            return 0;
+        }
+        $params[':session_id'] = $session_id;
+
         $failed_statuses = self::FAILED;
         $date_ended = $dbh->prepare('SELECT date_ended FROM sessions WHERE id = :session_id');
         $date_ended->execute([':session_id' => $session_id]);
@@ -309,12 +326,35 @@ final class StatusTranslation
         }
         $changed = 0;
         foreach ($updates as $update) {
-            $stmt = $dbh->prepare('UPDATE bills SET ' . $update . ' AND session_id = :session_id');
-            $stmt->execute([':session_id' => $session_id]);
+            $stmt = $dbh->prepare('UPDATE bills SET ' . $update . ' AND session_id = :session_id' . $only);
+            $stmt->execute($params);
             $changed += $stmt->rowCount();
         }
 
         return $changed;
+    }
+
+    /**
+     * A condition limiting a query to some bills, and its parameters: nothing, for all of them
+     * (null), or null for none (an empty list), since there's then nothing to do.
+     *
+     * @param int[]|null $bill_ids
+     * @return array{0: ?string, 1: array<string, int>}
+     */
+    private static function onlyBills(?array $bill_ids): array
+    {
+        if ($bill_ids === null) {
+            return ['', []];
+        }
+        $params = [];
+        foreach (array_values(array_unique(array_map(intval(...), $bill_ids))) as $i => $bill_id) {
+            $params[':bill' . $i] = $bill_id;
+        }
+        if ($params === []) {
+            return [null, []];
+        }
+
+        return [' AND bills.id IN (' . implode(', ', array_keys($params)) . ')', $params];
     }
 
     /**

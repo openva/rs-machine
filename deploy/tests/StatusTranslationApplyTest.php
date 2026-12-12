@@ -299,6 +299,49 @@ class StatusTranslationApplyTest extends TestCase
         $this->assertSame('failed', $this->billStatus());
     }
 
+    public function testABillWithNothingTranslatedIsIntroduced(): void
+    {
+        $this->entry('2026-01-14 00:00:00', 'Impact statement from DPB (SB382)');
+
+        StatusTranslation::apply($this->dbh, self::SESSION_ID);
+        $this->assertSame('introduced', $this->billStatus());
+
+        // And it stays that way.
+        StatusTranslation::apply($this->dbh, self::SESSION_ID);
+        $this->assertSame('introduced', $this->billStatus());
+    }
+
+    /**
+     * history.php translates only the bills whose history it just stored.
+     */
+    public function testOnlyTheBillsGivenAreTranslated(): void
+    {
+        $this->dbh->exec('INSERT INTO bills (number, session_id, chamber, chief_patron_id, date_created)
+            VALUES ("sb383", ' . self::SESSION_ID . ', "senate", 1, NOW())');
+        $other = (int) $this->dbh->lastInsertId();
+        $this->entry('2026-02-03 00:00:00', 'Left in Finance');
+        $otherEntry = $this->entry('2026-02-03 00:00:00', 'Left in Finance', $other);
+
+        $this->assertSame(1, StatusTranslation::apply($this->dbh, self::SESSION_ID, [$this->bill]));
+        StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID, true, null, [$this->bill]);
+
+        $this->assertSame('failed committee', $this->billStatus());
+        $this->assertSame('failed', $this->outcome());
+        $this->assertNull($this->translation($otherEntry));
+        $this->assertNull($this->billStatus($other));
+        $this->assertNull($this->outcome($other));
+    }
+
+    public function testNoBillsMeansNothingIsTranslated(): void
+    {
+        $this->entry('2026-02-03 00:00:00', 'Left in Finance');
+        $this->dbh->exec('UPDATE bills SET status = "failed committee" WHERE id = ' . $this->bill);
+
+        $this->assertSame(0, StatusTranslation::apply($this->dbh, self::SESSION_ID, []));
+        $this->assertSame(0, StatusTranslation::setOutcomes($this->dbh, self::SESSION_ID, true, null, []));
+        $this->assertNull($this->outcome());
+    }
+
     public function testOutcomesFollowStatuses(): void
     {
         $this->entry('2026-02-03 00:00:00', 'Continued to 2027 in Agriculture, Conservation and Natural Resources (12-Y 2-N)');
@@ -357,18 +400,18 @@ class StatusTranslationApplyTest extends TestCase
             ->execute([':id' => self::SESSION_ID, ':date_ended' => $date_ended]);
     }
 
-    private function outcome(): ?string
+    private function outcome(?int $bill = null): ?string
     {
-        $outcome = $this->dbh->query('SELECT outcome FROM bills WHERE id = ' . $this->bill)->fetchColumn();
+        $outcome = $this->dbh->query('SELECT outcome FROM bills WHERE id = ' . ($bill ?? $this->bill))->fetchColumn();
 
         return $outcome === null ? null : (string) $outcome;
     }
 
-    private function entry(string $date, string $status): int
+    private function entry(string $date, string $status, ?int $bill = null): int
     {
         $this->dbh->prepare('INSERT INTO bills_status (bill_id, session_id, status, date, date_created)
             VALUES (:bill_id, :session_id, :status, :date, NOW())')
-            ->execute([':bill_id' => $this->bill, ':session_id' => self::SESSION_ID, ':status' => $status, ':date' => $date]);
+            ->execute([':bill_id' => $bill ?? $this->bill, ':session_id' => self::SESSION_ID, ':status' => $status, ':date' => $date]);
 
         return (int) $this->dbh->lastInsertId();
     }
@@ -380,9 +423,9 @@ class StatusTranslationApplyTest extends TestCase
         return $translation === null ? null : (string) $translation;
     }
 
-    private function billStatus(): ?string
+    private function billStatus(?int $bill = null): ?string
     {
-        $status = $this->dbh->query('SELECT status FROM bills WHERE id = ' . $this->bill)->fetchColumn();
+        $status = $this->dbh->query('SELECT status FROM bills WHERE id = ' . ($bill ?? $this->bill))->fetchColumn();
 
         return $status === null ? null : (string) $status;
     }

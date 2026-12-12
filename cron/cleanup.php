@@ -102,25 +102,15 @@ $result = $sql->execute();
 # series on every bill's page.
 ###
 
-// Translate LIS's history entries into our statuses, and update bills' statuses to match. The
-// rules are in RsMachine\StatusTranslation.
+// Translate LIS's history entries into our statuses, and update bills' statuses to match (those
+// with no translated entry are "introduced"). The rules are in RsMachine\StatusTranslation.
+// history.php translates each bill's as soon as it stores new history; this catches anything it
+// missed, and applies changes to the rules.
 $start = microtime(true);
 \RsMachine\StatusTranslation::apply($dbh, (int) $session_id);
 if (microtime(true) - $start > 30) {
     $log->put('Cleanup took ' . round(microtime(true) - $start) . 's to translate statuses.', 4);
 }
-
-###
-# UPDATE BILLS' STATUS
-# Newly-introduced bills are, oddly, not having their status updated.
-# Set them to the status of "introduced."
-###
-$sql = 'UPDATE bills
-		SET status="introduced"
-		WHERE
-			(status IS NULL OR status="") AND
-			session_id=' . $session_id;
-$result = $query($sql);
 
 ###
 # UPDATE BILLS' OUTCOME FLAG

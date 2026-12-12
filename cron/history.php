@@ -6,10 +6,15 @@
  *
  * A bill's history is fetched when LIS's status for it changes, and also, about once a day, when
  * it hasn't, because many events don't change the status (see RsMachine\HistoryRefresh).
+ *
+ * The bills whose history changed then have their statuses and outcomes translated from it right
+ * away (see RsMachine\StatusTranslation), rather than waiting for cleanup.php's hourly run.
  */
 
+use RsMachine\BillCache;
 use RsMachine\HistoryRefresh;
 use RsMachine\StateFile;
+use RsMachine\StatusTranslation;
 
 $log = new Log();
 $import = new Import($log);
@@ -47,7 +52,7 @@ foreach ($remoteStatuses as $remote) {
 $cacheFile = __DIR__ . '/bill-statuses.json';
 $changedLisIds = $import->detect_changed_legislation_statuses($currentById, $cacheFile);
 
-$pdo = (new Database())->connect();
+$pdo = new Database()->connect();
 if (!$pdo instanceof PDO) {
     $log->put('Unable to connect to database; aborting history update.', 8);
     return false;
@@ -108,7 +113,7 @@ $refreshLisIds = HistoryRefresh::due(
 
 $count = $pdo->prepare('SELECT COUNT(*) FROM bills_status WHERE bill_id = ?');
 
-$updated = 0;
+$updatedBillIds = [];
 $failedLisIds = [];
 
 // Get each bill's status history.
@@ -140,10 +145,7 @@ foreach (array_merge($changedLisIds, $refreshLisIds) as $lisId) {
         $lastFetched[$lisId] = time();
         $count->execute([$bill['id']]);
         if (isset($changed[$lisId]) || (int) $count->fetchColumn() !== $before) {
-            $updated++;
-            if ($mc instanceof Memcached) {
-                $mc->delete('bill-' . $bill['id']);
-            }
+            $updatedBillIds[] = (int) $bill['id'];
         }
     } else {
         $log->put('Failed to store status history for ' . strtoupper($bill['number']), 4);
@@ -161,5 +163,20 @@ if (!StateFile::save($fetchedFile, $lastFetched, array_keys($billsByLisId))) {
     $log->put('Unable to write ' . $fetchedFile, 5);
 }
 
+// Translate the updated bills' statuses from their new history, and set their outcomes to match,
+// then clear their cached records, which are out of date even if their statuses aren't.
+$translated = 0;
+if ($updatedBillIds !== []) {
+    try {
+        $translated = StatusTranslation::apply($pdo, SESSION_ID, $updatedBillIds);
+        StatusTranslation::setOutcomes($pdo, SESSION_ID, true, null, $updatedBillIds);
+    } catch (PDOException $e) {
+        $log->put('Unable to translate the statuses of the bills whose history changed, so cleanup '
+            . 'will: ' . $e->getMessage(), 4);
+    }
+    BillCache::forget($mc, $updatedBillIds);
+}
+
 $log->put('Fetched the history of ' . count($changedLisIds) . ' bills whose status changed and '
-    . count($refreshLisIds) . ' whose status didn’t; ' . $updated . ' were updated.', 2);
+    . count($refreshLisIds) . ' whose status didn’t; ' . count($updatedBillIds) . ' were updated, '
+    . 'with ' . $translated . ' entries translated.', 2);
