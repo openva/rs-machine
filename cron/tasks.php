@@ -157,6 +157,17 @@ return [
         'comment'  => 'Was both in "all" and scheduled here. Now scheduled only.',
     ],
 
+    'floor_calendars' => [
+        'schedule' => '17 7-13,19 * * *',
+        'in_all'   => false,
+        'timeout'  => 300,
+        'comment'  => 'Each chamber\'s floor calendars, today\'s and upcoming (see '
+                    . 'cron/tasks/floor_calendars.php), whose bills history refetches. Hourly in the '
+                    . 'morning, as LIS publishes them before the chambers convene around noon, and once '
+                    . 'in the evening, for the next day\'s. It skips itself outside the legislative '
+                    . 'season.',
+    ],
+
     'meetings' => [
         'schedule' => '3,33 6-23 * * *',
         'in_all'   => false,

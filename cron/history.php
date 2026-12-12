@@ -6,7 +6,8 @@
  *
  * A bill's history is fetched when LIS's status for it changes, and also, about once a day, when
  * it hasn't, because many events don't change the status (see RsMachine\HistoryRefresh): every 20
- * minutes for the bills being acted on in committee today, and about once a day for the rest.
+ * minutes for the bills being acted on in committee today, every 30 for those on today's floor
+ * calendars, and about once a day for the rest.
  *
  * The bills whose history changed then have their statuses and outcomes translated from it right
  * away (see RsMachine\StatusTranslation), rather than waiting for cleanup.php's hourly run.
@@ -118,10 +119,25 @@ $todayLisIds = HistoryRefresh::dueToday(
     time()
 );
 
+// And every 30 minutes, those on today's floor calendars. (If they can't be read, the rest of the
+// run carries on without them.)
+try {
+    $onTheFloor = HistoryRefresh::onTodaysCalendars($pdo, SESSION_ID, date('Y-m-d'));
+} catch (PDOException $e) {
+    $onTheFloor = [];
+    $log->put('Unable to read today’s floor calendars, so their bills weren’t refetched: '
+        . $e->getMessage(), 4);
+}
+$floorLisIds = HistoryRefresh::dueOnTheFloor(
+    $lastFetched,
+    array_diff(array_intersect($onTheFloor, array_keys($billsByLisId)), $changedLisIds, $todayLisIds),
+    time()
+);
+
 // And a few other bills whose status hasn't changed, those fetched longest ago.
 $refreshLisIds = HistoryRefresh::due(
     $lastFetched,
-    array_diff(array_keys($billsByLisId), $changedLisIds, $todayLisIds),
+    array_diff(array_keys($billsByLisId), $changedLisIds, $todayLisIds, $floorLisIds),
     time()
 );
 
@@ -132,7 +148,7 @@ $failedLisIds = [];
 
 // Get each bill's status history.
 $changed = array_flip($changedLisIds);
-foreach (array_merge($changedLisIds, $todayLisIds, $refreshLisIds) as $lisId) {
+foreach (array_merge($changedLisIds, $todayLisIds, $floorLisIds, $refreshLisIds) as $lisId) {
     $bill = $billsByLisId[$lisId];
 
     // Get this bill's status history from the LIS API.
@@ -192,5 +208,6 @@ if ($updatedBillIds !== []) {
 }
 
 $log->put('Fetched the history of ' . count($changedLisIds) . ' bills whose status changed, '
-    . count($todayLisIds) . ' on today’s agenda, and ' . count($refreshLisIds) . ' others; '
+    . count($todayLisIds) . ' on today’s committee agendas, ' . count($floorLisIds) . ' on today’s floor '
+    . 'calendars, and ' . count($refreshLisIds) . ' others; '
     . count($updatedBillIds) . ' were updated, with ' . $translated . ' entries translated.', 2);

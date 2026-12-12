@@ -15,8 +15,9 @@ use PDO;
  * also fetches a few bills' histories, those fetched longest ago, which covers every bill about
  * once a day.
  *
- * The bills being acted on today are the ones whose events matter most, so they're refetched every
- * 20 minutes (see onTodaysAgenda() and dueToday()).
+ * The bills being acted on today are the ones whose events matter most, so they're refetched more
+ * often: those in committee every 20 minutes (see onTodaysAgenda() and dueToday()), and those on
+ * the floor every 30 (see onTodaysCalendars() and dueOnTheFloor()).
  */
 final class HistoryRefresh
 {
@@ -42,6 +43,19 @@ final class HistoryRefresh
      * of history's 540-second timeout.
      */
     public const int TODAY_PER_RUN = 250;
+
+    /**
+     * How old the history of a bill on today's floor calendar may get, in seconds: a little under
+     * 30 minutes, so that every third run refetches it (see TODAY_MAX_AGE).
+     */
+    public const int FLOOR_MAX_AGE = 1740;
+
+    /**
+     * How many bills on today's floor calendars each run refetches, at most. In 2026, the House's
+     * calendar of March 12 listed 336, the most of any; at about 0.2 seconds a bill, this is about
+     * 80 seconds of history's 540-second timeout.
+     */
+    public const int FLOOR_PER_RUN = 400;
 
     /**
      * The statuses of a bill that a committee may still act on. "passed committee" is among them
@@ -123,6 +137,42 @@ final class HistoryRefresh
         ]);
 
         return array_map(intval(...), $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * The bills on today's floor calendars, by LIS legislation ID (see RsMachine\FloorCalendars).
+     *
+     * @param string $date The date in Virginia, e.g. "2026-02-10".
+     * @return int[]
+     */
+    public static function onTodaysCalendars(PDO $dbh, int $session_id, string $date): array
+    {
+        $stmt = $dbh->prepare('SELECT DISTINCT bills.lis_id
+            FROM calendars
+            JOIN bills ON bills.id = calendars.bill_id
+            WHERE calendars.date = :date AND calendars.session_id = :session_id
+                AND bills.lis_id IS NOT NULL');
+        $stmt->execute([':date' => $date, ':session_id' => $session_id]);
+
+        return array_map(intval(...), $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * The bills on today's floor calendars to refetch: those not fetched in the last 30 minutes or
+     * so, fetched longest ago first.
+     *
+     * @param array<int,int> $lastFetched LIS legislation ID => when its history was last fetched.
+     * @param int[]          $today       LIS legislation IDs of the bills on today's calendars.
+     * @return int[]
+     */
+    public static function dueOnTheFloor(
+        array $lastFetched,
+        array $today,
+        int $now,
+        int $limit = self::FLOOR_PER_RUN,
+        int $maxAge = self::FLOOR_MAX_AGE
+    ): array {
+        return self::due($lastFetched, $today, $now, $limit, $maxAge);
     }
 
     /**

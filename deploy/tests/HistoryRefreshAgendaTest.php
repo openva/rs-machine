@@ -9,8 +9,8 @@ require_once __DIR__ . '/../../includes/vendor/autoload.php';
 require_once __DIR__ . '/../../includes/class.Database.php';
 
 /**
- * HistoryRefresh::onTodaysAgenda(), the bills being acted on in committee today, whose histories
- * history.php refetches every 20 minutes.
+ * HistoryRefresh::onTodaysAgenda() and onTodaysCalendars(), the bills being acted on in committee
+ * and on the floor today, whose histories history.php refetches every 20 and 30 minutes.
  */
 class HistoryRefreshAgendaTest extends TestCase
 {
@@ -121,6 +121,23 @@ class HistoryRefreshAgendaTest extends TestCase
         $this->assertSame([990001], $this->agenda());
     }
 
+    public function testBillsOnTodaysFloorCalendars(): void
+    {
+        $today = $this->bill(990001, 'passed house');
+        $tomorrow = $this->bill(990002, 'passed house');
+        foreach ([[self::TODAY, $today], ['2026-02-11', $tomorrow], [self::TODAY, $today]] as [$date, $bill]) {
+            $this->dbh->prepare('INSERT INTO calendars (session_id, date, chamber, calendar_number, bill_id,
+                    category, sequence, date_created)
+                VALUES (:session_id, :date, "house", 1, :bill, NULL, 1, NOW())')
+                ->execute([':session_id' => self::SESSION_ID, ':date' => $date, ':bill' => $bill]);
+        }
+
+        $this->assertSame(
+            [990001],
+            HistoryRefresh::onTodaysCalendars($this->dbh, self::SESSION_ID, self::TODAY)
+        );
+    }
+
     /** @return int[] */
     private function agenda(): array
     {
@@ -174,6 +191,7 @@ class HistoryRefreshAgendaTest extends TestCase
         $this->dbh->exec('DELETE FROM dockets WHERE bill_id IN
             (SELECT id FROM bills WHERE session_id = ' . self::SESSION_ID . ')');
         $this->dbh->exec('DELETE FROM meetings WHERE session_id = ' . self::SESSION_ID);
+        $this->dbh->exec('DELETE FROM calendars WHERE session_id = ' . self::SESSION_ID);
         $this->dbh->exec('DELETE FROM bills WHERE session_id = ' . self::SESSION_ID);
         $this->dbh->exec('DELETE FROM committees WHERE name = "History Refresh Test"');
     }

@@ -84,6 +84,25 @@ class HistoryRefreshTest extends TestCase
         );
     }
 
+    /**
+     * A bill on today's floor calendar fetched more than about 30 minutes ago is due; one fetched
+     * on either of the previous two runs isn't.
+     */
+    public function testTodaysFloorBillsAreRefetchedEveryThirdRun(): void
+    {
+        $lastFetched = [101 => self::NOW - 600, 102 => self::NOW - 1_200, 103 => self::NOW - 1_795];
+
+        $this->assertSame([103], HistoryRefresh::dueOnTheFloor($lastFetched, [101, 102, 103], self::NOW));
+    }
+
+    public function testNoMoreOfTodaysFloorBillsThanTheLimit(): void
+    {
+        $this->assertCount(
+            HistoryRefresh::FLOOR_PER_RUN,
+            HistoryRefresh::dueOnTheFloor([], range(1, HistoryRefresh::FLOOR_PER_RUN + 10), self::NOW)
+        );
+    }
+
     public function testSavesAndLoadsOnlyTheBillsKept(): void
     {
         $path = sys_get_temp_dir() . '/rs-history-fetched-' . bin2hex(random_bytes(4)) . '.json';

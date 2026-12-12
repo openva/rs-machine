@@ -1,0 +1,152 @@
+{
+    "Calendars": [
+        {
+            "ReferenceNumber": "SC10210",
+            "CalendarID": 21014,
+            "SessionCode": "20261",
+            "CalendarDate": "2026-02-10T00:00:00",
+            "CalendarNumber": 1,
+            "Description": "Calendar",
+            "IsPublic": true,
+            "CalendarType": "Chamber",
+            "CalendarTypeID": 1,
+            "ChamberCode": "S",
+            "SessionID": 59,
+            "CalendarCategories": [
+                {
+                    "CalendarCategoryID": 10220,
+                    "CalendarID": 21014,
+                    "CalendarCategoryTypeID": 132,
+                    "CategoryCode": "Order",
+                    "CategoryType": "Order",
+                    "Description": "Order of Business",
+                    "Sequence": 1,
+                    "DisplayType": false,
+                    "IsLegislationCategory": false,
+                    "IsPrint": false,
+                    "PluralDescription": null,
+                    "Agendas": [
+                        {
+                            "AgendaID": 263635,
+                            "Sequence": 1,
+                            "Ranking": null,
+                            "CalendarCategoryID": 10220,
+                            "Description": "Today’s Pledge of Allegiance by Senate Page ",
+                            "IsActive": true,
+                            "IsHidden": null,
+                            "CalendarCategoryTemplateID": 4
+                        },
+                        {
+                            "AgendaID": 263636,
+                            "Sequence": 2,
+                            "Ranking": null,
+                            "CalendarCategoryID": 10220,
+                            "Description": "ROLL CALL",
+                            "IsActive": true,
+                            "IsHidden": true,
+                            "CalendarCategoryTemplateID": 11
+                        }
+                    ]
+                },
+                {
+                    "CalendarCategoryID": 10221,
+                    "CalendarID": 21014,
+                    "CalendarCategoryTypeID": 74,
+                    "CategoryCode": "UCSB3",
+                    "CategoryType": "Uncontested Calendar",
+                    "Description": "Senate Bills on Third Reading",
+                    "Sequence": 21,
+                    "DisplayType": true,
+                    "IsLegislationCategory": true,
+                    "IsPrint": true,
+                    "PluralDescription": null,
+                    "Agendas": [
+                        {
+                            "AgendaID": 264185,
+                            "PageNumber": 2,
+                            "Sequence": 1,
+                            "Ranking": null,
+                            "CalendarCategoryID": 10221,
+                            "LegislationID": 100662,
+                            "LegislationKey": 642,
+                            "LegislationNumber": "SB642",
+                            "LegislationDescription": "Health insurance; coverage of medications prescribed for treatment of cancer & diseases of blood.",
+                            "IsActive": true,
+                            "IsHidden": null
+                        },
+                        {
+                            "AgendaID": 264186,
+                            "PageNumber": 2,
+                            "Sequence": 2,
+                            "Ranking": null,
+                            "CalendarCategoryID": 10221,
+                            "LegislationID": 98702,
+                            "LegislationKey": 85,
+                            "LegislationNumber": "SB85",
+                            "LegislationDescription": "Consumer Data Protection Act; social media platforms & model operators, interoperability interfaces.",
+                            "IsActive": true,
+                            "IsHidden": null
+                        },
+                        {
+                            "AgendaID": 264187,
+                            "PageNumber": 3,
+                            "Sequence": 3,
+                            "Ranking": null,
+                            "CalendarCategoryID": 10221,
+                            "LegislationID": 99042,
+                            "LegislationKey": 178,
+                            "LegislationNumber": "SB178",
+                            "LegislationDescription": "Dental assistants; supragingival scaling and coronal polishing, certification.",
+                            "IsActive": true,
+                            "IsHidden": null
+                        }
+                    ]
+                },
+                {
+                    "CalendarCategoryID": 10223,
+                    "CalendarID": 21014,
+                    "CalendarCategoryTypeID": 85,
+                    "CategoryCode": "UCSB2",
+                    "CategoryType": "Uncontested Calendar",
+                    "Description": "Senate Bills on Second Reading",
+                    "Sequence": 26,
+                    "DisplayType": true,
+                    "IsLegislationCategory": true,
+                    "IsPrint": true,
+                    "PluralDescription": null,
+                    "Agendas": [
+                        {
+                            "AgendaID": 263675,
+                            "PageNumber": 14,
+                            "Sequence": 1,
+                            "Ranking": null,
+                            "CalendarCategoryID": 10223,
+                            "LegislationID": 98876,
+                            "LegislationKey": 122,
+                            "LegislationNumber": "SB122",
+                            "LegislationDescription": "School boards; student diabetes care & management in schools, division wide plan required.",
+                            "IsActive": true,
+                            "IsHidden": null
+                        },
+                        {
+                            "AgendaID": 264216,
+                            "PageNumber": 14,
+                            "Sequence": 2,
+                            "Ranking": null,
+                            "CalendarCategoryID": 10223,
+                            "LegislationID": 99168,
+                            "LegislationKey": 225,
+                            "LegislationNumber": "SB225",
+                            "LegislationDescription": "Virginia Clean Energy Innovation Bank; created, report, membership.",
+                            "IsActive": true,
+                            "IsHidden": null
+                        }
+                    ]
+                }
+            ],
+            "CalendarComments": []
+        }
+    ],
+    "Success": true,
+    "FailureMessage": ""
+}
