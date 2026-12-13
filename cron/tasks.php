@@ -412,6 +412,16 @@ return [
                     . 'Unrelated to LIS, so it runs around the clock.',
     ],
 
+    'check_websites' => [
+        'schedule' => '45 4 1 * *',
+        'in_all'   => false,
+        // About 110 sites, a second apart, each taking under a second (December 2026): about 3 minutes.
+        'timeout'  => 900,
+        'comment'  => 'Reports current legislators\' websites that are gone for good (see RsMachine\\DeadWebsites), '
+                    . 'monthly, on the 1st. Reports; does not mutate. Keeps no state, so a gone site is '
+                    . 'reported each month until it\'s removed.',
+    ],
+
     'code_structure' => [
         'schedule' => '20 4 5 * *',
         'in_all'   => false,
