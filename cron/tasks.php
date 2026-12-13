@@ -141,12 +141,15 @@ return [
      */
 
     'vote' => [
-        'schedule' => '4 10,13,16,21 * * *',
+        'schedule' => '4 10,13,16,18,21 * * *',
         'in_all'   => false,
         'timeout'  => 600,
         'per_session' => true,
         'state'    => ['votes.json'],
-        'comment'  => 'Four times daily, after each likely floor session.',
+        'comment'  => 'Five times daily, after each likely floor session. The 6:04 run, after the '
+                    . 'day\'s meetings have ended, records the afternoon\'s roll calls before '
+                    . 'day_highlights\' 7:17 run, which scores how they divided the parties, for the '
+                    . 'daily email at 7:30.',
     ],
 
     'dockets' => [

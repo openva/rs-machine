@@ -615,7 +615,7 @@ trusting a copy in prose. As of writing:
 - **History:** every 10 minutes at :03,:13,:23,:33,:43,:53, hours 6-23
 - **Meetings:** :03 and :33, hours 6-23
 - **Full text:** :11, :31, :51, hours 6-23
-- **Votes:** four times daily at 10:04, 13:04, 16:04, 21:04
+- **Votes:** five times daily at 10:04, 13:04, 16:04, 18:04, 21:04 (18:04 records the afternoon's roll calls before the daily email's highlights)
 - **Dockets:** :09, hours 6-15
 - **Floor calendars:** :17, hours 7-13, and 19:17
 - **House dockets:** :39, hours 6-15, and 19:39
