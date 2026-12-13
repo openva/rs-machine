@@ -308,6 +308,18 @@ return [
                     . 'it sends, or only logs what it would send.',
     ],
 
+    'day_post' => [
+        'schedule' => '31 19 * * *',
+        'in_all'   => false,
+        'timeout'  => 600,
+        'comment'  => 'Posts to Bluesky a sentence or two about what the General Assembly did today, '
+                    . 'written by OpenAI (or, if that fails its checks, made from the day\'s summary), '
+                    . 'with a link to its day page (see cron/tasks/day_post.php). After day_highlights\' '
+                    . '7:17 run, since it\'s written from the day\'s highlights. It skips itself outside '
+                    . 'the legislative season, on days when nothing happened, and on days already '
+                    . 'posted. BLUESKY_POST decides whether it posts, or only records what it would post.',
+    ],
+
     /*
      * ---- Maintenance -----------------------------------------------------------------------
      */

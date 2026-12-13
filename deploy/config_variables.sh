@@ -37,16 +37,17 @@ do
 done
 
 # Variables that are filled in if they're set, and otherwise left empty, rather than aborting: the
-# SES SMTP credentials, which only the portfolio_email task uses, and only once PORTFOLIO_EMAIL
-# is allowlist or on (it's dry-run until then).
+# SES SMTP credentials, which only the portfolio_email and daily_email tasks use, and the Bluesky
+# app password, which only the day_post task uses, and only once BLUESKY_POST is on.
 optional_variables=(
 	AWS_SES_SMTP_USERNAME
 	AWS_SES_SMTP_PASSWORD
+	BLUESKY_APP_PASSWORD
 )
 for i in "${optional_variables[@]}"
 do
 	if [ -z "${!i:-}" ]; then
-		echo "GitHub Actions has no value set for $i, so portfolio email can't be sent"
+		echo "GitHub Actions has no value set for $i, so the tasks that need it can't send or post"
 	fi
 done
 
