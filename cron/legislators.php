@@ -24,6 +24,26 @@ if (MEMCACHED_SERVER != '' && class_exists('Memcached')) {
 
 $import = new Import($log);
 
+/*
+ * Legislators' Bluesky accounts, found on their own websites, for those who don't have one yet (see
+ * src/LegislatorBluesky.php). BlueskyAccounts comes from richmondsunlight.com's includes/.
+ */
+$legislator_bluesky = class_exists('BlueskyAccounts')
+    ? new \RsMachine\LegislatorBluesky($db, new BlueskyAccounts(), $log)
+    : null;
+$check_bluesky_of_new = function (string $shortname) use ($db, $legislator_bluesky): void {
+    if ($legislator_bluesky === null) {
+        return;
+    }
+    $stmt = $db->prepare('SELECT terms.id FROM terms JOIN people ON people.id = terms.person_id
+        WHERE people.shortname = ? AND terms.date_ended IS NULL ORDER BY terms.id DESC LIMIT 1');
+    $stmt->execute([$shortname]);
+    $term_id = $stmt->fetchColumn();
+    if ($term_id !== false) {
+        $legislator_bluesky->check((int) $term_id);
+    }
+};
+
 if (!function_exists('merge_legislator_data_sets')) {
     function merge_legislator_data_sets(array $primary, array $additional)
     {
@@ -166,7 +186,7 @@ if (IN_SESSION == true && count($known_legislators) > 140) {
  * Get senators. Their Senate ID (e.g., "S0100") is the key, their name is the value.
  */
 $senate_members = $import->fetch_active_members('senate');
-$senators = array();
+$senators = [];
 foreach ($senate_members as $member) {
     if (empty($member['lis_id'])) {
         continue;
@@ -186,7 +206,7 @@ if (count($senators) < 35) {
  * Get delegates. Their House ID (e.g., "H0200") is the key, their name is the value.
  */
 $house_members = $import->fetch_active_members('house');
-$delegates = array();
+$delegates = [];
 foreach ($house_members as $member) {
     if (empty($member['lis_id'])) {
         continue;
@@ -260,6 +280,11 @@ foreach ($legislators as $legislator) {
     $api_data['id'] = $legislator->id;
     if ($import->update_legislator($api_data) !== true) {
         $touch->execute([':id' => $legislator->id]);
+    }
+
+    // Their Bluesky account, if their website names one and they have none.
+    if ($legislator_bluesky !== null) {
+        $legislator_bluesky->check((int) $legislator->id);
     }
 
     /*
@@ -338,7 +363,7 @@ foreach ($known_legislators as $known_legislator) {
  * Get at least this minimum subset of fields for any senators and delegates that are not in our
  * records. (We use this list below.)
  */
-$required_fields = array(
+$required_fields = [
     'name_formal',
     'name',
     'name_formatted',
@@ -349,7 +374,7 @@ $required_fields = array(
     'party',
     'lis_id',
     'email'
-);
+];
 
 /*
  * Second, see there are any LIS-listed delegates or senators who are not in our records.
@@ -423,13 +448,18 @@ foreach ($senators as $lis_id => $name) {
                 continue;
             }
 
+            // Their Bluesky account, if they have a website that names one. (Neither LIS nor the
+            // chambers' sites give legislators' websites, so this is usually found later, by a
+            // refresh, once one has been added.)
+            $check_bluesky_of_new($data['shortname']);
+
             if (!empty($photo_url)) {
                 $photo_success = $import->fetch_photo($photo_url, $data['shortname']);
                 if ($photo_success == false) {
                     $log->put('Could not retrieve photo of ' . $data['name_formatted'], 4);
                 } else {
                     $photo_path = $photo_success;
-                    if (substr($photo_path, 0, 1) !== '/') {
+                    if (!str_starts_with($photo_path, '/')) {
                         $photo_path = getcwd() . '/' . $photo_path;
                     }
                     $log->put('Photo of ' . $data['name_formatted'] . ' stored at ' . $photo_path
@@ -483,7 +513,7 @@ foreach ($delegates as $lis_id => $name) {
         // Rebuild name_formatted after merge to use the best available place name
         $data['name_formatted'] = rebuild_name_formatted($data);
 
-        $required_fields = array(
+        $required_fields = [
             'name_formal',
             'name',
             'name_formatted',
@@ -494,7 +524,7 @@ foreach ($delegates as $lis_id => $name) {
             'party',
             'lis_id',
             'email'
-        );
+        ];
 
         $errors = false;
 
@@ -528,6 +558,11 @@ foreach ($delegates as $lis_id => $name) {
                 continue;
             }
 
+            // Their Bluesky account, if they have a website that names one. (Neither LIS nor the
+            // chambers' sites give legislators' websites, so this is usually found later, by a
+            // refresh, once one has been added.)
+            $check_bluesky_of_new($data['shortname']);
+
             $log->put('Added ' . $data['name_formatted'] . ' to the database', 4);
 
             if (!empty($photo_url)) {
@@ -536,7 +571,7 @@ foreach ($delegates as $lis_id => $name) {
                     $log->put('Could not retrieve photo of ' . $data['name_formatted'], 4);
                 } else {
                     $photo_path = $photo_success;
-                    if (substr($photo_path, 0, 1) !== '/') {
+                    if (!str_starts_with($photo_path, '/')) {
                         $photo_path = getcwd() . '/' . $photo_path;
                     }
                     $log->put('Photo of ' . $data['name_formatted'] . ' stored at ' . $photo_path
