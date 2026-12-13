@@ -8,12 +8,15 @@
  * hand. It changes nothing, and keeps nothing between runs: a site that's merely down isn't
  * reported, and a gone one is reported monthly until it's dealt with.
  *
- * Former legislators' websites aren't checked, since the website doesn't show them.
+ * Former legislators' websites aren't checked. Instead, the websites of terms that have ended are
+ * pointed at the Wayback Machine's copy from before the term ended (see RsMachine\FormerWebsites),
+ * up to 25 a run; utilities/archive_former_websites.php did those that ended before this did.
  */
 
 declare(strict_types=1);
 
 use RsMachine\DeadWebsites;
+use RsMachine\FormerWebsites;
 use RsMachine\TaskContext;
 use RsMachine\TaskResult;
 
@@ -21,6 +24,9 @@ return function (TaskContext $ctx): TaskResult {
 
     /** How many of the gone sites are listed in the message. */
     $listed = 25;
+
+    /** How many ended terms' websites are pointed at the Wayback Machine per run. */
+    $archived_per_run = 25;
 
     $rows = $ctx->dbh->query(
         "SELECT p.shortname, t.url
@@ -33,15 +39,11 @@ return function (TaskContext $ctx): TaskResult {
         ORDER BY p.shortname"
     )->fetchAll(PDO::FETCH_ASSOC);
 
-    if ($rows === []) {
-        return TaskResult::skipped('no current legislators have websites');
-    }
-
     $checker = new DeadWebsites();
     $gone = [];
     foreach ($rows as $i => $row) {
         if ($i > 0) {
-            // Spares rdap.org, which limits how often it may be asked.
+            // Spares the registries' RDAP servers, which limit how often they may be asked.
             sleep(1);
         }
 
@@ -67,8 +69,35 @@ return function (TaskContext $ctx): TaskResult {
             . 'be removed from their terms (terms.url) or replaced: ' . $text . '.', 6);
     }
 
+    ['results' => $results, 'stopped' => $stopped] = new FormerWebsites()->archive(
+        $ctx->dbh,
+        $ctx->memcached,
+        new DateTimeImmutable('today'),
+        true,
+        $archived_per_run
+    );
+    $archived = [];
+    $unarchived = 0;
+    foreach ($results as $result) {
+        if ($result['capture'] === null) {
+            $unarchived++;
+        } else {
+            $archived[] = 'term ' . $result['term_id'] . ' (' . $result['capture'] . ')';
+        }
+    }
+    if ($stopped !== null) {
+        // The Wayback Machine is sometimes down for days; the rest are tried again next month.
+        $ctx->log->put('Stopped pointing former legislators’ websites at the Wayback Machine: ' . $stopped, 4);
+    }
+    if ($archived !== []) {
+        $ctx->log->put('Pointed ' . count($archived) . ' former legislators’ websites at the Wayback '
+            . 'Machine’s copies from before their terms ended: ' . implode('; ', $archived) . '.', 3);
+    }
+
     return TaskResult::completed([
         'checked' => count($rows),
         'gone' => count($gone),
+        'archived' => count($archived),
+        'no_capture' => $unarchived,
     ]);
 };
