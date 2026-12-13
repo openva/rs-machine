@@ -293,6 +293,18 @@ return [
                     . 'season. PORTFOLIO_EMAIL decides whether it sends, or only logs what it would send.',
     ],
 
+    'daily_email' => [
+        'schedule' => '30 19 * * *',
+        'in_all'   => false,
+        'timeout'  => 900,
+        'comment'  => 'Emails what the General Assembly did today (its day page: the brief and the '
+                    . 'highlights) to everybody who has signed up for it and confirmed their address '
+                    . '(see cron/tasks/daily_email.php), with the portfolio email. After day_highlights\' '
+                    . '7:17 run and day_briefs\' 7:24 run have done today. It skips itself outside the '
+                    . 'legislative season, and on days when nothing happened. DAILY_EMAIL decides whether '
+                    . 'it sends, or only logs what it would send.',
+    ],
+
     /*
      * ---- Maintenance -----------------------------------------------------------------------
      */
@@ -322,13 +334,14 @@ return [
     ],
 
     'day_briefs' => [
-        'schedule' => '41 3,6 * * *',
+        'schedule' => '24 3,6,19 * * *',
         'in_all'   => false,
         'timeout'  => 900,
         'comment'  => 'Writes the past three days\' briefs, with OpenAI, for the day pages (/day/) and '
-                    . 'their RSS feed, which publishes each day at 7 a.m. After day_highlights\' 3:17 '
-                    . 'and 6:17 runs, since a brief is written from the day\'s highlights. A day\'s '
-                    . 'brief is written again only if its highlights or news change.',
+                    . 'their RSS feed, which publishes each day at 7 a.m., and in the evening, today\'s '
+                    . 'too, for the daily email at 7:30. After day_highlights\' 3:17, 6:17, and 7:17 '
+                    . 'runs, since a brief is written from the day\'s highlights. A day\'s brief is '
+                    . 'written again only if its highlights or news change.',
     ],
 
     'cache' => [

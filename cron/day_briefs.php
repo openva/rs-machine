@@ -6,9 +6,9 @@
  * richmondsunlight.com's htdocs/includes/class.DayBrief.php, which is in includes/, and its
  * docs/minutes-replacement.md). The day pages and the RSS feed of days show them, through the API.
  *
- * A day's brief is written the morning after (in time for the feed, at 7 a.m.), and written again,
- * for three days, only if what the model is told about the day changes: its highlights, their
- * reasons, or the news about them. A brief that fails its checks is stored as rejected (so that
+ * A day's brief is written that evening (in time for the daily email, at 7:30 p.m.), and the morning
+ * after (in time for the feed, at 7 a.m.), and written again, for three days, only if what the model
+ * is told about the day changes: its highlights, their reasons, or the news about them. A brief that fails its checks is stored as rejected (so that
  * it isn't asked for again until the day changes), and the day's page shows its summary instead.
  */
 
@@ -71,8 +71,11 @@ $complete = function (array $messages) use ($ch, $log, $quota, &$exhausted): ?st
     return $content;
 };
 
+// In the evening, today too, for the daily email. (In the morning, today has hardly begun.)
+$first = (int) date('G') >= 18 ? 0 : 1;
+
 $written = 0;
-for ($i = 1; $i <= 3 && !$exhausted; $i++) {
+for ($i = $first; $i <= 3 && !$exhausted; $i++) {
     $date = date('Y-m-d', strtotime('-' . $i . ' days'));
     $day = Day::record_for_api($date);
     if ($day === null || !$day['in_session']) {

@@ -163,7 +163,7 @@ The scripts are:
 - Logs: [log_prune.php](cron/log_prune.php) (trims the `logs` table), [tasks/log_rotate.php](cron/tasks/log_rotate.php) (archives `logs/site.log`)
 - Media: [download_pdfs.php](cron/download_pdfs.php), and [start_video_processor.php](cron/start_video_processor.php), which launches a video processor when there's new House or Senate video or pending work
 - Places: [update_places.php](cron/update_places.php) (run by the crontab, not the runner)
-- Photosynthesis: [tasks/photosynthesis.php](cron/tasks/photosynthesis.php) (fills smart portfolios), [tasks/portfolio_email.php](cron/tasks/portfolio_email.php) (each evening's email to users about their portfolios' bills; `PORTFOLIO_EMAIL` decides whether it sends, or only logs what it would send)
+- Photosynthesis: [tasks/photosynthesis.php](cron/tasks/photosynthesis.php) (fills smart portfolios), [tasks/portfolio_email.php](cron/tasks/portfolio_email.php) (each evening's email to users about their portfolios' bills; `PORTFOLIO_EMAIL` decides whether it sends, or only logs what it would send), and [tasks/daily_email.php](cron/tasks/daily_email.php) (each evening's email of the day's page, to everybody who's signed up for it and confirmed their address, at the same time; `DAILY_EMAIL` decides whether it sends. The website's `DailyEmail` does the work, and the signup and confirmation)
 
 **2. Task Runner ([cron/run.php](cron/run.php) + [cron/tasks.php](cron/tasks.php))**
 
@@ -619,6 +619,8 @@ trusting a copy in prose. As of writing:
 - **Dockets:** :09, hours 6-15
 - **Floor calendars:** :17, hours 7-13, and 19:17
 - **House dockets:** :39, hours 6-15, and 19:39
+- **Day briefs:** 3:24, 6:24, and 19:24 (the evening run writes today's, for the daily email)
+- **Portfolio email and daily email:** 19:30
 - **Archive websites:** :07, :22, :37, :52, around the clock (one legislator's site per run)
 - **Export to S3:** hourly at :05 (a plain crontab line; not a runner task)
 
