@@ -1,5 +1,16 @@
 #!/bin/bash
 
+# Pause every scheduled job while the deployment replaces the code. CodeDeploy deletes the previous
+# revision's files before it copies in the new ones, so a job that runs then finds files missing (on
+# December 15, 2026, a pass failed with 'Class "RsMachine\TaskResult" not found'). The crontab is
+# replaced with one whose only line restores it, should the deployment fail or stop before
+# postdeploy.sh restores it, 20 minutes after the pause began. The jobs already running are waited
+# for at the end of this script, after the updates below, which give them time to finish.
+pause_marker="${HOME}/.rs-machine-deploy-paused"
+touch "${pause_marker}"
+echo "*/5 * * * * test -n \"\$(find ${pause_marker} -mmin +20 2>/dev/null)\" && crontab ${HOME}/rs-machine/deploy/crontab.txt && rm -f ${pause_marker}" \
+    | crontab -
+
 # Change the timezone to Eastern
 sudo timedatectl set-timezone America/New_York
 
@@ -53,3 +64,19 @@ else
     echo "Couldn't download AWS CLI v2; leaving whatever is installed." >&2
 fi
 rm -rf "${aws_tmp}"
+
+# Wait for the jobs that were running when the crontab was paused (which a pass's tasks are part
+# of), up to 10 minutes, then deploy regardless. Every job's command line names rs-machine/, as its
+# path from the crontab or the runner's (/home/ubuntu/rs-machine/cron/run.php); this script's
+# doesn't, since CodeDeploy runs it from its own directory.
+waited=0
+while pgrep -u "$(id -u)" -f 'rs-machine/' > /dev/null; do
+    if [ "${waited}" -ge 600 ]; then
+        echo "Jobs still running after ${waited}s; deploying anyway:" >&2
+        pgrep -a -u "$(id -u)" -f 'rs-machine/' >&2
+        break
+    fi
+    sleep 5
+    waited=$((waited + 5))
+done
+echo "Waited ${waited}s for running jobs to finish."

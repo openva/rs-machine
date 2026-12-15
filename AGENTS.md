@@ -569,6 +569,11 @@ The code interacts with:
 - Deployed via GitHub Actions → AWS CodeDeploy → RS-Machine-Fleet
 - CodeDeploy configuration in [appspec.yml](appspec.yml)
 - Pre/post-deployment hooks in [deploy/predeploy.sh](deploy/predeploy.sh) and [deploy/postdeploy.sh](deploy/postdeploy.sh)
+- Scheduled jobs are paused during a deployment, since CodeDeploy deletes the old revision's files
+  before copying in the new ones, and a job running then finds them missing. predeploy.sh replaces
+  the crontab with one that only restores it after 20 minutes (in case the deployment fails), and
+  waits up to 10 minutes for running jobs (any process whose command line names `rs-machine/`);
+  postdeploy.sh restores the crontab
 - This isolation prevents resource-intensive cron jobs from interfering with website performance
 
 **CI/CD Pipeline ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)):**

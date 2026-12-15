@@ -16,7 +16,7 @@ hooks:
   BeforeInstall:
     - location: deploy/predeploy.sh
       runas: ubuntu
-      timeout: 300
+      timeout: 1200
       interpreter: ["/bin/bash", "deploy/predeploy.sh"]
   AfterInstall:
     - location: deploy/postdeploy.sh
