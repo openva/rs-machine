@@ -320,6 +320,20 @@ return [
                     . 'posted. BLUESKY_POST decides whether it posts, or only records what it would post.',
     ],
 
+    'bill_posts' => [
+        'schedule' => '0,30 12,15,18 * * *',
+        'in_all'   => false,
+        'timeout'  => 600,
+        'comment'  => 'Posts to Bluesky about the bills that the General Assembly did the most '
+                    . 'important things with since its last run, at most two a run and three a day, '
+                    . 'tagging their patrons (see cron/tasks/bill_posts.php). It runs at '
+                    . 'BillPosts::RUN_TIMES (12:30, 3:30, and 6:00), and so is scheduled at the hours and '
+                    . 'half hours around them, doing nothing at the others. It runs all year, for the '
+                    . 'governor\'s actions into May and for special sessions, doing nothing when nothing '
+                    . 'has happened. BLUESKY_POST decides whether it posts, or only records what it '
+                    . 'would post.',
+    ],
+
     /*
      * ---- Maintenance -----------------------------------------------------------------------
      */
