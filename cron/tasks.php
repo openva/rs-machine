@@ -401,7 +401,8 @@ return [
         'in_all'   => false,
         'timeout'  => 900,
         'per_session' => true,
-        'comment'  => 'Was both in "all" and scheduled here. Now scheduled only.',
+        'state'    => ['bill-pdf-retry.json'],
+        'comment'  => 'Was both in "all" and scheduled here. Now scheduled only. Up to 100 PDFs a run.',
     ],
 
     'export' => [

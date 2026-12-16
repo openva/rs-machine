@@ -15,9 +15,6 @@ final class ImportBillPdfFixtures extends Import
     /** @var array<string,array{body:string,status:int,content_type:string}> Downloads, by URL. */
     public array $downloads = [];
 
-    /** @var string|false What the API's PDF-by-text-ID request returns. */
-    public string|false $apiPdf = false;
-
     /** @var list<string> The API requests made, by path. */
     public array $requests = [];
 
@@ -32,13 +29,6 @@ final class ImportBillPdfFixtures extends Import
         return false;
     }
 
-    protected function lis_api_request_binary($path, array $query = [], string $accept = 'application/octet-stream')
-    {
-        $this->requests[] = $path;
-
-        return $this->apiPdf;
-    }
-
     protected function performHttpDownload(string $url)
     {
         return $this->downloads[$url] ?? false;
@@ -46,13 +36,13 @@ final class ImportBillPdfFixtures extends Import
 }
 
 /**
- * How Import::get_bill_pdf_api(), which cron/download_pdfs.php uses, gets a bill's PDF from LIS,
+ * How Import::get_bill_pdf_api(), which RsMachine\BillPdfs uses, gets a bill's PDF from LIS,
  * from saved responses. (This was deploy/tests/bill_pdfs.php, which replaced the method it tested
  * with one that returned the saved PDF, so tested nothing, and was skipped without LIS_KEY.)
  */
 final class ImportBillPdfTest extends TestCase
 {
-    private const PDF = __DIR__ . '/data/bills/HB1.pdf';
+    private const string PDF = __DIR__ . '/data/bills/HB1.pdf';
 
     private ImportBillPdfFixtures $import;
     private string $pdfUrl;
@@ -110,18 +100,18 @@ final class ImportBillPdfTest extends TestCase
         $this->assertSame(file_get_contents(self::PDF), $this->import->get_bill_pdf_api());
     }
 
-    public function testWhenTheFileIsntAPdfItIsAskedForByTextId(): void
+    public function testWhenTheFileIsntAPdfNothingIsSaved(): void
     {
         $this->import->downloads[$this->pdfUrl] = [
             'body' => '<html><body>Not found</body></html>',
             'status' => 200,
             'content_type' => 'text/html',
         ];
-        $this->import->apiPdf = (string) file_get_contents(self::PDF);
 
-        $this->assertSame($this->destination, $this->import->get_bill_pdf_api($this->destination));
-        $this->assertFileEquals(self::PDF, $this->destination);
-        $this->assertContains('/LegislationText/api/getdrafttextbylegislationtextidasync', $this->import->requests);
+        $this->assertFalse($this->import->get_bill_pdf_api($this->destination));
+        $this->assertFileDoesNotExist($this->destination);
+        // LIS's draft text endpoint returns HTML in JSON, never a PDF, so it isn't asked.
+        $this->assertNotContains('/LegislationText/api/getdrafttextbylegislationtextidasync', $this->import->requests);
     }
 
     public function testWhenNeitherHasThePdfNothingIsSaved(): void
