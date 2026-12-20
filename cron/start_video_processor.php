@@ -31,6 +31,7 @@ use RichmondSunlight\VideoProcessor\Scraper\Senate\SenateScraper;
 use RichmondSunlight\VideoProcessor\Scraper\Senate\SenateYouTubeScraper;
 use RsMachine\VideoProcessorLauncher;
 use RsMachine\VideoProcessorSize;
+use RsMachine\VideoSources;
 
 include_once(__DIR__ . '/../includes/settings.inc.php');
 include_once(__DIR__ . '/../includes/functions.inc.php');
@@ -107,17 +108,10 @@ function record_key(array $record): string
  */
 function has_new_records(array $current, array $cached): bool
 {
-    $current_keys = array_map('record_key', $current);
-    $cached_keys = array_map('record_key', $cached);
+    $current_keys = array_map(record_key(...), $current);
+    $cached_keys = array_map(record_key(...), $cached);
     $cached_lookup = array_fill_keys($cached_keys, true);
-
-    foreach ($current_keys as $key) {
-        if (!isset($cached_lookup[$key])) {
-            return true;
-        }
-    }
-
-    return false;
+    return array_any($current_keys, fn($key) => !isset($cached_lookup[$key]));
 }
 
 // Scrape latest House and Senate listings
@@ -143,42 +137,34 @@ $senate_youtube_scraper = new SenateYouTubeScraper(
     maxRecords: 50
 );
 
-try {
-    $house_records = $house_scraper->scrape();
-    $senate_records = $senate_scraper->scrape();
-    $senate_youtube_records = $senate_youtube_scraper->scrape();
-} catch (Throwable $e) {
-    $log->put('Video scraper failed: ' . $e->getMessage(), 5);
-    exit(1);
-}
+// A source that fails is left out of $scraped, and the rest, and any pending work, go ahead.
+$scraped = VideoSources::scrape(
+    [
+        'house' => $house_scraper,
+        'senate' => $senate_scraper,
+        'senate-youtube' => $senate_youtube_scraper,
+    ],
+    static function (string $message) use ($log): void {
+        $log->put($message, 5);
+    }
+);
 
 $cache_root = rtrim(MACHINE_CACHE_DIR, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'video-processor';
-$house_snapshot = $cache_root . DIRECTORY_SEPARATOR . 'house-scrape.json';
-$senate_snapshot = $cache_root . DIRECTORY_SEPARATOR . 'senate-scrape.json';
-$senate_youtube_snapshot = $cache_root . DIRECTORY_SEPARATOR . 'senate-youtube-scrape.json';
+$snapshot_path = static fn (string $source): string
+    => $cache_root . DIRECTORY_SEPARATOR . $source . '-scrape.json';
 
-$cached_house = load_scraper_snapshot($house_snapshot);
-$cached_senate = load_scraper_snapshot($senate_snapshot);
-$cached_senate_youtube = load_scraper_snapshot($senate_youtube_snapshot);
-
-$has_new_house = has_new_records($house_records, $cached_house);
-$has_new_senate = has_new_records($senate_records, $cached_senate);
-$has_new_senate_youtube = has_new_records($senate_youtube_records, $cached_senate_youtube);
-$has_new = $has_new_house || $has_new_senate || $has_new_senate_youtube;
+$has_new_from = ['house' => false, 'senate' => false, 'senate-youtube' => false];
+foreach ($scraped as $source => $records) {
+    $has_new_from[$source] = has_new_records($records, load_scraper_snapshot($snapshot_path($source)));
+}
+$has_new = in_array(true, $has_new_from, true);
 
 // Remember what has been seen only once the instance is known to be up. Saving
 // earlier meant a failed start lost the trigger: the video was no longer "new".
-$save_snapshots = static function () use (
-    $house_snapshot,
-    $house_records,
-    $senate_snapshot,
-    $senate_records,
-    $senate_youtube_snapshot,
-    $senate_youtube_records
-): void {
-    save_scraper_snapshot($house_snapshot, $house_records);
-    save_scraper_snapshot($senate_snapshot, $senate_records);
-    save_scraper_snapshot($senate_youtube_snapshot, $senate_youtube_records);
+$save_snapshots = static function () use ($scraped, $snapshot_path): void {
+    foreach ($scraped as $source => $records) {
+        save_scraper_snapshot($snapshot_path($source), $records);
+    }
 };
 
 // A backlog is work too. Count what the processor could do right now, using
@@ -218,9 +204,9 @@ if (!$has_new && $pending_total === 0) {
 
 $log->put(sprintf(
     'Video work found: new house=%s, new senate=%s, new senate-youtube=%s, pending=%d',
-    $has_new_house ? 'yes' : 'no',
-    $has_new_senate ? 'yes' : 'no',
-    $has_new_senate_youtube ? 'yes' : 'no',
+    $has_new_from['house'] ? 'yes' : 'no',
+    $has_new_from['senate'] ? 'yes' : 'no',
+    $has_new_from['senate-youtube'] ? 'yes' : 'no',
     $pending_total
 ), 3);
 
