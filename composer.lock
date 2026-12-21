@@ -750,12 +750,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/openva/rs-video-processor.git",
-                "reference": "11d18a4ec3b78b1406a96c5e03a5ab41508c8646"
+                "reference": "b000e700a505f7640412896cdbfa89b559274452"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/openva/rs-video-processor/zipball/11d18a4ec3b78b1406a96c5e03a5ab41508c8646",
-                "reference": "11d18a4ec3b78b1406a96c5e03a5ab41508c8646",
+                "url": "https://api.github.com/repos/openva/rs-video-processor/zipball/b000e700a505f7640412896cdbfa89b559274452",
+                "reference": "b000e700a505f7640412896cdbfa89b559274452",
                 "shasum": ""
             },
             "require": {
@@ -790,7 +790,7 @@
                 "source": "https://github.com/openva/rs-video-processor/tree/main",
                 "issues": "https://github.com/openva/rs-video-processor/issues"
             },
-            "time": "2026-12-19T04:18:07+00:00"
+            "time": "2026-12-21T00:30:08+00:00"
         },
         {
             "name": "phpmailer/phpmailer",
@@ -3749,9 +3749,9 @@
     "platform": {
         "php": "~8.4.0"
     },
-    "platform-dev": [],
+    "platform-dev": {},
     "platform-overrides": {
         "php": "8.4.28"
     },
-    "plugin-api-version": "2.2.0"
+    "plugin-api-version": "2.11.0"
 }
