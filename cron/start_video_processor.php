@@ -10,7 +10,7 @@
  * a disposable EC2 instance from rs-video-processor's launch template.
  *
  * Scrapers:
- * - House (Granicus)
+ * - House (video.house.virginia.gov, whose videos are on YouTube)
  * - Senate (Granicus)
  * - Senate YouTube (@SenateofVirginia)
  *
@@ -24,7 +24,7 @@ use Aws\Ec2\Ec2Client;
 use Aws\Exception\AwsException;
 use GuzzleHttp\Client;
 use RichmondSunlight\VideoProcessor\Jobs\PendingWork;
-use RichmondSunlight\VideoProcessor\Scraper\House\HouseScraper;
+use RichmondSunlight\VideoProcessor\Scraper\House\HouseVideoSiteScraper;
 use RichmondSunlight\VideoProcessor\Scraper\Http\GuzzleHttpClient;
 use RichmondSunlight\VideoProcessor\Scraper\Http\RateLimitedHttpClient;
 use RichmondSunlight\VideoProcessor\Scraper\Senate\SenateScraper;
@@ -47,7 +47,7 @@ define('VIDEO_PROCESSOR_LAUNCH_TEMPLATE', 'rs-video-processor');
 // Instantiate logging
 $log = new Log();
 
-if (!class_exists(HouseScraper::class)) {
+if (!class_exists(HouseVideoSiteScraper::class)) {
     $log->put('rs-video-processor classes are not available via Composer autoload.', 6);
     exit(1);
 }
@@ -128,7 +128,7 @@ $http = new RateLimitedHttpClient(
     5.0
 );
 
-$house_scraper = new HouseScraper($http, logger: $log, maxRecords: 50);
+$house_scraper = new HouseVideoSiteScraper($http, logger: $log, maxRecords: 50);
 $senate_scraper = new SenateScraper($http, logger: $log, maxRecords: 50);
 $senate_youtube_scraper = new SenateYouTubeScraper(
     $http,
