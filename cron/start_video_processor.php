@@ -22,6 +22,7 @@
 
 use Aws\Ec2\Ec2Client;
 use Aws\Exception\AwsException;
+use Aws\S3\S3Client;
 use GuzzleHttp\Client;
 use RichmondSunlight\VideoProcessor\Jobs\PendingWork;
 use RichmondSunlight\VideoProcessor\Scraper\House\HouseVideoSiteScraper;
@@ -175,7 +176,15 @@ $last_activity = null;
 try {
     $pdo = (new Database())->connect();
     if ($pdo instanceof PDO && class_exists(PendingWork::class)) {
-        $pending = new PendingWork($pdo);
+        // With S3, PendingWork also counts the videos staged in uploads/ by
+        // fetch_youtube_uploads.sh, which would otherwise wait for other work to
+        // start a processor. The instance role may list uploads/ (rs-video-processor's
+        // terraform/rs_machine.tf).
+        $s3 = new S3Client([
+            'version' => 'latest',
+            'region' => getenv('AWS_DEFAULT_REGION') ?: 'us-east-1',
+        ]);
+        $pending = new PendingWork($pdo, $s3);
         $pending_counts = $pending->counts();
         $pending_total = array_sum($pending_counts);
         $last_activity = $pending->lastActivity();

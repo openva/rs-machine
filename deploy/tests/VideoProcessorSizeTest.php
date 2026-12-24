@@ -12,7 +12,7 @@ require_once __DIR__ . '/../../includes/vendor/autoload.php';
  */
 class VideoProcessorSizeTest extends TestCase
 {
-    private const NOTHING = [
+    private const array NOTHING = [
         'download' => 0,
         'screenshots' => 0,
         'transcript' => 0,
@@ -48,6 +48,15 @@ class VideoProcessorSizeTest extends TestCase
             'bills' => ['bills'],
             'speakers' => ['speakers'],
         ];
+    }
+
+    public function testStagedUploadsGetTheLargeInstance(): void
+    {
+        // Each is screenshotted and read for bills and speakers on the same run.
+        $this->assertSame(VideoProcessorSize::LARGE, VideoProcessorSize::choose(['uploads' => 1] + self::NOTHING, false));
+        // Left out when uploads/ couldn't be listed: none known.
+        $this->assertSame(VideoProcessorSize::SMALL, VideoProcessorSize::choose(['archive' => 4] + self::NOTHING, false));
+        $this->assertSame(VideoProcessorSize::SMALL, VideoProcessorSize::choose(['uploads' => 0] + self::NOTHING, false));
     }
 
     public function testNewVideosGetTheLargeInstance(): void
