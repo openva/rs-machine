@@ -18,11 +18,11 @@ require_once __DIR__ . '/../../includes/class.Database.php';
  */
 class PlaceTaggerTest extends TestCase
 {
-    private const FIRST_ID = 990001;
+    private const int FIRST_ID = 990001;
 
     /** The test sessions' IDs. The IDs are small, and not used by real sessions (yet). */
-    private const SESSION_2029 = 200;
-    private const SESSION_2030 = 201;
+    private const int SESSION_2029 = 200;
+    private const int SESSION_2030 = 201;
 
     private static ?PDO $db = null;
 
@@ -44,7 +44,7 @@ class PlaceTaggerTest extends TestCase
     {
         try {
             $db = (new Database())->connect();
-        } catch (\Throwable $e) {
+        } catch (\Throwable) {
             return;
         }
         if (!$db instanceof PDO) {
@@ -475,7 +475,7 @@ class PlaceTaggerTest extends TestCase
                 ['name' => str_repeat('x', 500), 'latitude' => 1.0, 'longitude' => 1.0],   // Too long for the column
             ]);
             $this->fail('Storing should have failed');
-        } catch (\PDOException $e) {
+        } catch (\PDOException) {
             $this->assertFalse(self::$db->inTransaction());
         }
 
@@ -491,5 +491,62 @@ class PlaceTaggerTest extends TestCase
 
         $this->assertSame(0, $stats['checked']);
         $this->assertCount(2, $this->chosen());
+    }
+
+    public function testASessionIsCheckedByExactMatchingAloneWithoutGpt(): void
+    {
+        $plain = $this->bill('Imposes a tax in Fairfax County.', ['session_id' => self::SESSION_2029]);
+        $none = $this->bill('Relates to fireworks.', ['session_id' => self::SESSION_2029]);
+        $partial = $this->bill('Fairfax County, and the Counties of Henrico and Chesterfield.', ['session_id' => self::SESSION_2029]);
+        $unknown = $this->bill('The Town of Vienna.', ['session_id' => self::SESSION_2029]);
+        $stats = $this->tagger()->exactMatchSession(self::SESSION_2029, true);
+
+        $this->assertSame([], $this->asked, 'GPT wasn\'t asked');
+        $this->assertSame(['Fairfax County'], $this->places($plain));
+        $this->assertTrue($this->checked($plain));
+        $this->assertTrue($this->checked($none), 'A bill that names no places is checked');
+        $this->assertSame(['Fairfax County'], $this->places($partial), 'What was found exactly is tagged');
+        $this->assertFalse($this->checked($partial), 'but the bill is left for GPT');
+        $this->assertFalse($this->checked($unknown));
+        $this->assertSame(
+            ['bills' => 4, 'settled' => 2, 'unsettled' => 2, 'tagged' => 1, 'unsettled_tagged' => 1, 'unretrieved' => 0],
+            array_diff_key($stats, ['changed_ids' => true])
+        );
+        $this->assertEqualsCanonicalizing([$plain, $none, $partial], $stats['changed_ids'], 'The bill with nothing found isn\'t changed');
+    }
+
+    public function testCheckingASessionWithoutApplyingChangesNothing(): void
+    {
+        $plain = $this->bill('Imposes a tax in Fairfax County.', ['session_id' => self::SESSION_2029]);
+        $partial = $this->bill('Fairfax County, and the Town of Vienna.', ['session_id' => self::SESSION_2029]);
+        $stats = $this->tagger()->exactMatchSession(self::SESSION_2029, false);
+
+        $this->assertSame(1, $stats['tagged']);
+        $this->assertSame(1, $stats['unsettled_tagged']);
+        $this->assertSame([], $this->places($plain));
+        $this->assertSame([], $this->places($partial));
+        $this->assertFalse($this->checked($plain));
+    }
+
+    public function testCheckingASessionLeavesCheckedBillsAndOtherSessionsAlone(): void
+    {
+        $checked = $this->bill('Fairfax County.', ['session_id' => self::SESSION_2029, 'checked' => '2025-02-01 00:00:00', 'places' => ['Henrico County']]);
+        $other = $this->bill('Fairfax County.');
+        $stats = $this->tagger()->exactMatchSession(self::SESSION_2029, true);
+
+        $this->assertSame(0, $stats['bills']);
+        $this->assertSame(['Henrico County'], $this->places($checked), 'An earlier tagger\'s tags are kept');
+        $this->assertSame([], $this->places($other));
+        $this->assertFalse($this->checked($other));
+    }
+
+    public function testCheckingASessionAgainChangesNothingMore(): void
+    {
+        $partial = $this->bill('Fairfax County, and the Town of Vienna.', ['session_id' => self::SESSION_2029]);
+        $this->tagger()->exactMatchSession(self::SESSION_2029, true);
+        $stats = $this->tagger()->exactMatchSession(self::SESSION_2029, true);
+
+        $this->assertSame(1, $stats['bills'], 'Only the bill left for GPT is looked at again');
+        $this->assertSame(['Fairfax County'], $this->places($partial));
     }
 }

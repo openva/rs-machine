@@ -14,7 +14,7 @@ use PDO;
  */
 class PlaceTagger
 {
-    private PDO $db;
+    private readonly PDO $db;
 
     /** @var callable(array): ?string Gets the text of a bill to look for places in, or null. */
     private $fetchText;
@@ -42,7 +42,7 @@ class PlaceTagger
     public function __construct(PDO $db, ?callable $fetchText, callable $askModel, ?callable $modelAvailable = null)
     {
         $this->db = $db;
-        $this->fetchText = $fetchText ?? fn (array $bill): ?string => $this->textFromDatabase($bill);
+        $this->fetchText = $fetchText ?? $this->textFromDatabase(...);
         $this->askModel = $askModel;
         $this->modelAvailable = $modelAvailable ?? fn (): bool => true;
     }
@@ -174,8 +174,11 @@ class PlaceTagger
      * tags go, because they're from text that may have changed.
      *
      * @param array<int, array{name: string, latitude: float, longitude: float}> $places
+     * @param bool $checked Whether to record that the bill has been checked. A bill whose places were
+     *     found only in part (by exactMatchSession()) is tagged with them, but not recorded as
+     *     checked, so that a model can be asked about the rest.
      */
-    public function store(int $bill_id, array $places): void
+    public function store(int $bill_id, array $places, bool $checked = true): void
     {
         $this->db->beginTransaction();
         try {
@@ -199,16 +202,108 @@ class PlaceTagger
             }
 
             // The bill's date_modified is left alone, since it hasn't changed.
-            $stmt = $this->db->prepare(
-                'UPDATE bills SET places_checked = NOW(), date_modified = date_modified WHERE id = :bill_id'
-            );
-            $stmt->execute([':bill_id' => $bill_id]);
+            if ($checked) {
+                $stmt = $this->db->prepare(
+                    'UPDATE bills SET places_checked = NOW(), date_modified = date_modified WHERE id = :bill_id'
+                );
+                $stmt->execute([':bill_id' => $bill_id]);
+            }
 
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * The counties and cities that a text names exactly, from the gazetteer, and whether that's all
+     * of the places that it names (see PlaceNames::fromText()).
+     *
+     * @return array{places: array<string, array{name: string, county: bool, latitude: float, longitude: float}>,
+     *     settled: bool} The places, by name.
+     */
+    private function exactMatch(string $text): array
+    {
+        $found = PlaceNames::fromText($text, $this->localities());
+        $by_name = array_column($this->localities(), null, 'name');
+        $places = [];
+        foreach ($found['places'] as $name) {
+            $places[$name] = $by_name[$name];
+        }
+        return ['places' => $places, 'settled' => $found['settled']];
+    }
+
+    /**
+     * Check a session's unchecked bills for places by exact matching alone, never asking a model:
+     * for sessions before FIRST_YEAR, which run() doesn't check.
+     *
+     * A bill that exact matching settles is tagged and recorded as checked, as run() would. One
+     * that names places in other ways is tagged with what exact matching found in it, but isn't
+     * recorded as checked, so that a model can be asked about it later (and run() replaces its
+     * tags then). So it's safe to repeat.
+     *
+     * @param bool $apply Whether to store what's found. Otherwise, it's only counted.
+     * @return array{bills: int, settled: int, unsettled: int, tagged: int, unsettled_tagged: int,
+     *     unretrieved: int, changed_ids: int[]}
+     *     How many bills were unchecked; how many of those were settled, and how many weren't; how
+     *     many places the settled bills and the unsettled ones were tagged with; how many bills'
+     *     text couldn't be retrieved; and which bills were changed (or would be).
+     */
+    public function exactMatchSession(int $session_id, bool $apply): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT bills.id, bills.number, sessions.year
+            FROM bills
+            JOIN sessions
+                ON sessions.id = bills.session_id
+            WHERE
+                bills.session_id = :session_id
+                AND bills.places_checked IS NULL
+                AND EXISTS (
+                    SELECT 1
+                    FROM bills_full_text
+                    WHERE
+                        bills_full_text.bill_id = bills.id
+                        AND bills_full_text.text IS NOT NULL
+                        AND bills_full_text.text <> ""
+                )
+            ORDER BY bills.id'
+        );
+        $stmt->execute([':session_id' => $session_id]);
+        $bills = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $stats = ['bills' => count($bills), 'settled' => 0, 'unsettled' => 0, 'tagged' => 0,
+            'unsettled_tagged' => 0, 'unretrieved' => 0, 'changed_ids' => []];
+
+        foreach ($bills as $row) {
+            $bill = ['id' => (int) $row['id'], 'number' => $row['number'], 'year' => (int) $row['year']];
+            $text = ($this->fetchText)($bill);
+            if ($text === null || strlen($text) < 8) {
+                $stats['unretrieved']++;
+                continue;
+            }
+
+            $found = $this->exactMatch($text);
+            if ($found['settled']) {
+                $stats['settled']++;
+                $stats['tagged'] += count($found['places']);
+            } else {
+                $stats['unsettled']++;
+                $stats['unsettled_tagged'] += count($found['places']);
+                // An unsettled bill with nothing found has nothing to store.
+                if ($found['places'] === []) {
+                    continue;
+                }
+            }
+
+            if ($apply) {
+                $this->store($bill['id'], array_values($found['places']), $found['settled']);
+            }
+            $stats['changed_ids'][] = $bill['id'];
+        }
+
+        return $stats;
     }
 
     /**
@@ -241,12 +336,8 @@ class PlaceTagger
                 continue;
             }
 
-            $found = PlaceNames::fromText($text, $this->localities());
-            $by_name = array_column($this->localities(), null, 'name');
-            $places = [];
-            foreach ($found['places'] as $name) {
-                $places[$name] = $by_name[$name];
-            }
+            $found = $this->exactMatch($text);
+            $places = $found['places'];
 
             $used_model = false;
             if (!$found['settled']) {
