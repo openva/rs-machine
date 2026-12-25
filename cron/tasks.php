@@ -22,7 +22,12 @@
  *   schedule  Cron expression for when this task runs on its own, or null for "only via all".
  *             Parsed by dragonmantank/cron-expression, so the same syntax a crontab accepts.
  *   in_all    Whether a bare `run.php all` includes this task.
- *   timeout   Wall-clock ceiling in seconds, applied per task via set_time_limit().
+ *   timeout   Ceiling in seconds. Scheduled runs (and each task of the "all" pass) run under
+ *             coreutils' timeout, which enforces it as wall-clock time (see
+ *             TaskRunner::timeLimitedCommand()). The runner also passes it to set_time_limit(),
+ *             which counts only time PHP spends running, not time waiting on the network or the
+ *             database, so a task run by hand has no wall-clock limit. Must fit inside the
+ *             task's own interval (TaskManifestTest).
  *   prefetch  CSV files to download from LIS before the task runs, as
  *             [remote LIS filename => local filename in cron/].
  *   comment   Why this task is scheduled the way it is. Kept here so the reasoning travels
