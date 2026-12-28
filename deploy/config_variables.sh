@@ -4,6 +4,10 @@
 # prior to deployment.
 #==================================================================================
 
+# Manticore, the search engine (see richmondsunlight.com's class.SearchServer.php), is on the web server,
+# as Memcached is, so it needs no secret of its own.
+MANTICORE_SERVER="${MANTICORE_SERVER:-${MEMCACHED_SERVER:-}}"
+
 # Define the list of environmental variables that we need to populate during deployment.
 variables=(
 	LIS_FTP_USERNAME
@@ -20,6 +24,7 @@ variables=(
 	LIS_KEY
 	MAPBOX_TOKEN
 	MEMCACHED_SERVER
+	MANTICORE_SERVER
 	OPENAI_KEY
 	SLACK_WEBHOOK
 	API_URL
