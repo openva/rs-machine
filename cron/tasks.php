@@ -134,6 +134,15 @@ return [
                     . 'Takes about 10 seconds for a session.',
     ],
 
+    'similar_bills' => [
+        'schedule' => '5 5 * * *',
+        'in_all'   => false,
+        'timeout'  => 600,
+        'per_session' => true,
+        'comment'  => 'Nightly, after related_bills (4:55). Compares the session\'s bills with every '
+                    . 'earlier year\'s, which takes about 10 seconds, plus reading them.',
+    ],
+
     'copatrons' => [
         'schedule' => null,
         'in_all'   => true,

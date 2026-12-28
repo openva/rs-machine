@@ -146,7 +146,8 @@ Tasks report a `TaskResult`: `completed`, `skipped` (correctly had nothing to do
 - **Bills:** [bills.php](cron/bills.php), [history.php](cron/history.php),
   [summaries.php](cron/summaries.php), [full_text.php](cron/full_text.php),
   [copatrons.php](cron/copatrons.php), [related_bills.php](cron/related_bills.php),
-  [tags.php](cron/tags.php), [tasks/download_pdfs.php](cron/tasks/download_pdfs.php)
+  [similar_bills.php](cron/similar_bills.php), [tags.php](cron/tags.php),
+  [tasks/download_pdfs.php](cron/tasks/download_pdfs.php)
 - **Code of Virginia:** [code_structure.php](cron/code_structure.php) (from vacode.org),
   [code_sections.php](cron/code_sections.php), [code_placement.php](cron/code_placement.php)
 - **Fiscal impact:** [fiscal_impact.php](cron/fiscal_impact.php),
