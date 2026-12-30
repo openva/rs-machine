@@ -11,8 +11,12 @@
  * capture session free. Run every 15 minutes, that's 96 sites a day.
  *
  * When each site was last submitted is kept in cron/website-archives.json. A capture that fails,
- * or that the Wayback Machine refuses, isn't retried until the site is next due. (The website shows when each site was last archived by
- * asking the Wayback Machine's CDX API, not from this file.)
+ * or that the Wayback Machine refuses, isn't retried until the site is next due. (The website
+ * shows when each site was last archived by asking the Wayback Machine's CDX API, not from this
+ * file.)
+ *
+ * SPN2 sometimes rejects good keys for a moment, so a rejection fails the task only after four
+ * runs in a row (an hour); cron/website-archives-rejections.txt counts them.
  */
 
 declare(strict_types=1);
@@ -81,14 +85,29 @@ return function (TaskContext $ctx): TaskResult {
         return TaskResult::skipped('no websites are due');
     }
 
+    // SPN2 occasionally rejects good keys ("You need to be logged in"), about one request in a
+    // hundred, and accepts them again on the next run. So a rejection fails the task only when
+    // it's happened on every run for an hour, which means the keys really are wrong.
+    $rejections_file = $ctx->cronPath('website-archives-rejections.txt');
+    $rejections = is_readable($rejections_file) ? (int) file_get_contents($rejections_file) : 0;
+
     $wayback = new WaybackMachine($access_key, $secret_key);
     try {
         $available = $wayback->availableSessions();
     } catch (WaybackAuthenticationException $e) {
-        return TaskResult::failed($e->getMessage());
+        $rejections++;
+        file_put_contents($rejections_file, (string) $rejections);
+        if ($rejections >= 4) {
+            return TaskResult::failed($e->getMessage() . ' (' . $rejections . ' runs in a row)');
+        }
+        return TaskResult::skipped($e->getMessage());
     } catch (RuntimeException $e) {
+        // (Neither a rejection nor proof that the keys work, so the count of rejections stands.)
         // The Wayback Machine is sometimes down for days; that isn't worth an alert every run.
         return TaskResult::skipped('the Wayback Machine is unavailable: ' . $e->getMessage());
+    }
+    if ($rejections > 0 && is_file($rejections_file)) {
+        unlink($rejections_file);
     }
     if ($available < 1) {
         return TaskResult::skipped(count($due) . ' websites are due, but the Wayback Machine has '

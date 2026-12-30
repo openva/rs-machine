@@ -406,6 +406,8 @@ richmondsunlight.com; if not (usually the case for task code), in `src/`.
 - `WebsiteArchiving` and `WaybackMachine`: have the Wayback Machine archive legislators' websites,
   via Save Page Now 2 (`IA_ACCESS_KEY`, `IA_SECRET_KEY`), monthly, or weekly from May through
   November of their chamber's election years, one site a run (`cron/website-archives.json`).
+  SPN2 rejects good keys about one request in a hundred ("You need to be logged in"), so the task
+  fails over rejected keys only after four runs in a row.
 - `DeadWebsites`: finds current legislators' websites that are gone for good, monthly, and lists
   them in Slack for removal by hand. It keeps no state, so failing to load never counts; only signs
   that can't be temporary do (RDAP says the domain is unregistered, expired, on hold or being
