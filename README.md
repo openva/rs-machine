@@ -10,6 +10,18 @@ A couple of dozen cron jobs drive Richmond Sunlight. They fetch updates to legis
 ## Run Locally
 Machine can be stood up locally with `./docker-run.sh`, and then tests can be run with `./docker-tests.sh`.
 
+### PHP syntax pre-commit hook
+
+If you have Bash and PHP 8.4 CLI on your `PATH`, enable the repository's hook with:
+
+```bash
+git config --local core.hooksPath .githooks
+```
+
+If you already use a custom hooks directory, integrate `pre-commit` there instead of replacing
+it. The hook uses `php -l` on every tracked `.php` file in the commit snapshot, not on unstaged
+edits. It skips empty commits and does not require Docker, Composer, or a database.
+
 ## Running Update Tasks
 Update tasks are defined in [cron/tasks.php](cron/tasks.php) and run via [cron/run.php](cron/run.php):
 

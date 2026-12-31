@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+
+set -eu
+
+# Allow an empty commit without invoking PHP, but propagate Git errors.
+if git diff --cached --quiet --ignore-submodules=none --; then
+    exit 0
+else
+    status=$?
+    if [ "$status" -ne 1 ]; then
+        exit "$status"
+    fi
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+tree=$(git write-tree)
+git ls-tree -r -z "$tree" > "$tmp/paths"
+
+failed=0
+while IFS= read -r -d '' entry; do
+    # Use only regular files in the commit snapshot, not working-tree files.
+    case "$entry" in
+        '100644 '*|'100755 '*) ;;
+        *) continue ;;
+    esac
+    path=${entry#*$'\t'}
+    metadata=${entry%%$'\t'*}
+    case "$path" in
+        *.php) ;;
+        *) continue ;;
+    esac
+    read -r _mode _type object <<< "$metadata"
+
+    if ! command -v php >/dev/null 2>&1; then
+        printf '%s\n' 'PHP CLI is required by the pre-commit hook.' >&2
+        exit 1
+    fi
+
+    git cat-file blob "$object" > "$tmp/staged.php"
+    if ! output=$(php -l "$tmp/staged.php" 2>&1); then
+        printf 'PHP lint failed for %s:\n%s\n' "$path" "$output" >&2
+        failed=1
+    fi
+done < "$tmp/paths"
+
+exit "$failed"
