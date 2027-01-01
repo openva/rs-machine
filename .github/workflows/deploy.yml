@@ -28,7 +28,7 @@ jobs:
       # PHP is pinned to 8.4 here, in local Docker, and on the server (8.4.28). Pin a minor version,
       # never a floating one, which would move past production's.
       - name: Specify PHP version
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2.41.0
         with:
           php-version: '8.4'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,7 +134,7 @@ jobs:
       # repository variable AWS_ROLE_ARN), which may only upload the bundle and deploy it, and read
       # the local test data. The server uses its own instance role, so it gets no AWS keys.
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
